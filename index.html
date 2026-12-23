@@ -57,6 +57,19 @@ h1, h2, h3 { font-family: var(--font-head); font-weight: 600; text-wrap: balance
 .page-head { padding: 0 4px 6px; }
 .page-head h1 { font-size: 28px; line-height: 1.15; letter-spacing: -.01em; overflow-wrap: anywhere; }
 .page-head p { color: var(--muted); margin-top: 4px; }
+.page-head .hrow { display: flex; align-items: center; gap: 12px; } .page-head .hrow h1 { flex: 1; min-width: 0; }
+.page-head .app { margin: 0 0 4px; font-size: 15px; font-weight: 700; }
+.help { flex: none; position: relative; display: inline-flex; align-items: center; min-height: 36px; padding: 0 14px; border: 0; border-radius: 18px; background: var(--card); box-shadow: var(--shadow); font: 800 14px var(--font-body); color: var(--text); cursor: pointer; }
+.help::after { content: ""; position: absolute; inset: -4px 0; }
+/* Hilfe als aufklappbare Karten */
+.help-sheet .alert { background: var(--chip); border-left: 6px solid var(--accent); border-radius: 16px; padding: 14px 16px; margin-bottom: 12px; }
+.help-sheet .alert h3 { font-size: 17px; margin: 0 0 4px; }
+.help-sheet details { background: var(--chip); border-radius: 16px; padding: 4px 16px; margin: 0 0 12px; }
+.help-sheet summary { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; padding: 0; font-weight: 800; cursor: pointer; list-style: none; }
+.help-sheet summary::-webkit-details-marker { display: none; }
+.help-sheet summary::after { content: "Zeigen"; color: var(--muted); font-size: 14px; }
+.help-sheet [open] > summary::after { content: "Zuklappen"; }
+.help-sheet details ul { margin: 0; padding: 0 0 14px 18px; } .help-sheet details li { margin: 0 0 8px; font-size: 15px; } .help-sheet details p { margin: 0 0 10px; font-size: 15px; }
 
 /* Kopfkarte */
 .hero { position: relative; height: 196px; border-radius: 24px; overflow: hidden; box-shadow: var(--shadow); margin-top: 10px; background: var(--sky-1); }
@@ -518,14 +531,14 @@ function zoneNotes(z){
   if(z.status==='go'&&z.mins){
     if(!z.dom){
       const got=z.rate*z.run/60;
-      if(z.mm>got*1.3)o.push(['warn',`Diese Zone braucht mehr, als die Anlage in dieser Zeit bringt. Giesse hier von Hand etwa ${Math.round((z.mm-got)*z.area)} Liter nach.`]);
-      else if(z.mm<got*.7)o.push(['',`Allein bräuchte diese Stelle nur ${fmtMin(z.mins)} Weil sie an derselben Anlage hängt, bekommt sie heute etwas mehr. Das ist in Ordnung, solange kein Wasser stehen bleibt.`]);
+      if(z.mm>got*1.3)o.push(['warn',`Diese Zone braucht mehr, als die Bewässerung in dieser Zeit bringt. Giesse hier von Hand etwa ${Math.round((z.mm-got)*z.area)} Liter nach.`]);
+      else if(z.mm<got*.7)o.push(['',`Allein bräuchte diese Stelle nur ${fmtMin(z.mins)} Weil sie an derselben Bewässerung hängt, bekommt sie heute etwas mehr. Das ist in Ordnung, solange kein Wasser stehen bleibt.`]);
     }
     if(z.sy.type==='drip'&&z.run>=60)o.push(['','Tropfschläuche geben das Wasser langsam ab und laufen deshalb lange.']);
     if(z.dom&&z.sy.type!=='drip'&&z.mm>=(S.garden.soil==='clay'?8:S.garden.soil==='loam'?15:99)){const n=S.garden.soil==='clay'?3:2;o.push(['',`Bildet sich eine Pfütze oder läuft Wasser weg? Dann teile die Zeit auf, zum Beispiel ${n} × ${Math.ceil(z.run/n)} Minuten mit je einer halben Stunde Pause.`])}
     if(est)o.push(['','Die Laufzeit beruht auf einem Schätzwert für diese Bewässerung. Mit dem Eimertest wird sie genauer.']);
   }
-  if(z.sy&&!z.assumed&&z.cover<.8)o.push(['warn',`Nur ${Math.round(z.cover*100)} % dieser Zone sind im Plan durch die Anlage abgedeckt. Giesse den Rest von Hand.`]);
+  if(z.sy&&!z.assumed&&z.cover<.8)o.push(['warn',`Nur ${Math.round(z.cover*100)} % dieser Zone sind im Plan durch die Bewässerung abgedeckt. Giesse den Rest von Hand.`]);
   z.warns.forEach(w=>o.push(['warn',w]));
   if(z.newPlants)o.push(['','Neu Gepflanztes hat flache Wurzeln: häufiger prüfen.']);
   return o;
@@ -535,7 +548,7 @@ function weekPlan(sysNeed){
     const q=sysNeed[i];if(s.type==='manual'||!q||!s.days||!s.mins)return null;
     const rate=rateOf(s),del=s.days*s.mins/60*rate,nd=q.den?q.num/q.den:0,sug=Math.max(1,Math.round(nd/rate*60/Math.max(1,s.days)));
     const plan=`${s.days}× pro Woche ${s.mins} Minuten`;let v,msg;
-    if(nd<2&&del>4){v='im Moment unnötig';msg='Diese Woche braucht der Garten hier fast kein zusätzliches Wasser. Schalte die Anlage vorübergehend aus.'}
+    if(nd<2&&del>4){v='im Moment unnötig';msg='Diese Woche braucht der Garten hier fast kein zusätzliches Wasser. Schalte die Bewässerung vorübergehend aus.'}
     else if(del>nd*1.3+2){v='zu viel';msg=`Dein Plan (${plan}) gibt mehr Wasser als nötig. Stelle auf etwa ${sug} Minuten pro Lauf oder giesse an weniger Tagen.`}
     else if(del<nd*.7-2){v='zu wenig';msg=`Dein Plan (${plan}) gibt weniger Wasser als nötig. Stelle auf etwa ${sug} Minuten pro Lauf.`}
     else{v='passt';msg=`Dein Plan (${plan}) passt zum Bedarf dieser Woche.`}
@@ -623,11 +636,11 @@ function fromProfile(p){
 }
 
 function parseText(t){
-  const n={garden:{},grid:null,plants:[],irr:{},notes:['Nur Text ausgewertet (einfache Mustererkennung) – bitte alles sorgfältig prüfen.']};
+  const n={garden:{},grid:null,plants:[],irr:{},notes:['Die Angaben stammen nur aus dem Text. Bitte prüfe sie genau.']};
   const num=s=>parseFloat(String(s).replace(',','.'));
   let m;
   if(m=t.match(/(\d+[.,]?\d*)\s*(?:m)?\s*[x×]\s*(\d+[.,]?\d*)\s*m\b/i)){n.garden.w=num(m[1]);n.garden.l=num(m[2])}
-  else if(m=t.match(/(?:Garten|Grundst[üu]ck|Gartenfl[äa]che|Fl[äa]che)[^\d\n]{0,25}(\d+[.,]?\d*)\s*m\s*[²2]/i)){const a=num(m[1]);const s=Math.sqrt(a);n.garden.w=Math.round(s*2)/2;n.garden.l=Math.round(a/(Math.round(s*2)/2)*2)/2;n.notes.push('Nur die Gesamtfläche ('+a+' m²) war angegeben – Breite und Länge sind geschätzt.')}
+  else if(m=t.match(/(?:Garten|Grundst[üu]ck|Gartenfl[äa]che|Fl[äa]che)[^\d\n]{0,25}(\d+[.,]?\d*)\s*m\s*[²2]/i)){const a=num(m[1]);const s=Math.sqrt(a);n.garden.w=Math.round(s*2)/2;n.garden.l=Math.round(a/(Math.round(s*2)/2)*2)/2;n.notes.push('Nur die Gesamtfläche ('+a+' m²) war angegeben. Breite und Länge sind geschätzt.')}
   if(m=t.match(/Boden(?:art)?[:\s]+(sandig|lehmig|tonig|sand|lehm|ton)/i)){const v=m[1].toLowerCase();n.garden.soil=v.startsWith('sand')?'sand':v.startsWith('ton')?'clay':'loam'}
   const hasPop=/Versenkregner|Sprinklersystem|Turbinen/i.test(t),hasDrip=/Tropf|Micro-?Drip|Perlschlauch/i.test(t),hasMob=/Viereckregner|Kreisregner|Schwenkregner|Regnerschlauch|Sprinkler(?!system)/i.test(t);
   n.irr.type=hasPop?'pop':hasDrip?'drip':/Viereckregner/i.test(t)?'square':/Impuls/i.test(t)?'impulse':/Kreisregner/i.test(t)?'circle':/Sektorenregner|Teilkreis/i.test(t)?'sector':hasMob?'mobile':null;
@@ -767,7 +780,7 @@ function applyImport(n,label){
     if(!w)hl.push('gw');if(!l)hl.push('gl');
     const mi=missing.indexOf('Breite');if(mi>=0&&!w)missing.splice(mi,1);
     const mj=missing.indexOf('Länge');if(mj>=0&&!l)missing.splice(mj,1);
-    notes.push('Breite/Länge sind nur geschätzt (aus den Proportionen des Plans) – bitte die echten Masse eintragen.');
+    notes.push('Breite und Länge sind aus dem Plan geschätzt. Bitte trage die echten Masse ein.');
   }
   if(['a4p','rect'].includes(ng.format))g.format=ng.format;else if(ng.format==='a4l')g.format='rect';
   S.garden=g;geom();
@@ -997,15 +1010,18 @@ function streak(){const s=new Set(S.log||[]);let n=0;const d=nowD();while(s.has(
 
 /* Ansichten */
 function greeting(){
-  if(DEMO)return 'Beispielgarten 🏡';
-  const h=new Date().getHours(),[g,e]=h<11?['Guten Morgen','☀️']:h<18?['Hallo','🌿']:['Guten Abend','🌙'];
-  return g+(ui.name?', '+esc(ui.name):'')+' '+e;
+  const h=new Date().getHours();
+  return (h<11?'Guten Morgen':h<18?'Hallo':'Guten Abend')+(ui.name?', '+esc(ui.name):'')+' 🌱';
 }
 function hero(mode,big,small,ring){
   const r=ring?`<div class="prog-ring"><svg viewBox="0 0 50 50" aria-hidden="true"><circle cx="25" cy="25" r="22" fill="none" stroke="var(--line)" stroke-width="5"/><circle cx="25" cy="25" r="22" fill="none" stroke="var(--accent)" stroke-width="5" stroke-linecap="round" stroke-dasharray="${(138.2*ring[0]/ring[1]).toFixed(1)} 200" transform="rotate(-90 25 25)"${ring[0]?'':' opacity="0"'}/></svg>${ring[0]}/${ring[1]}</div>`:'';
   return `<section class="hero"><div class="art">${art(mode)}</div><div class="txt"><h2 class="big">${big}</h2><p class="small">${small}</p></div>${r}</section>`;
 }
-const head=(h,p)=>`<header class="page-head"><h1>${h}</h1><p>${p}</p></header>`;
+const privacyList=()=>`<ul><li>Deine Angaben werden nur in diesem Browser gespeichert. Löschst du die Browserdaten, sind sie weg.</li><li>Für den Wetterbericht schickt die App die Koordinaten deines Orts an Open-Meteo, für die Ortssuche den eingegebenen Namen.</li><li>${canAI()?'Pläne und Fotos werden nur nach deiner Zustimmung zur Auswertung an Claude übermittelt.':'Fotos bleiben auf deinem Gerät.'}</li><li>Beim Einlesen eines PDF lädt die App ein Leseprogramm von cdnjs.cloudflare.com.</li></ul>`;
+const helpBtn=()=>btn('Hilfe','sheet','guide','help');
+const head=(h,p)=>`<header class="page-head"><div class="hrow"><h1>${h}</h1>${helpBtn()}</div><p>${p}</p></header>`;
+/* Kopf des Startbildschirms, in allen SIMPX-Apps gleich: App-Name, Begrüssung, Datum, rechts die Hilfe */
+const startHead=()=>`<header class="page-head"><p class="app">Gartenbewässerung</p><div class="hrow"><h1>${greeting()}</h1>${helpBtn()}</div><p>${longDate(nowD())}</p></header>`;
 function demoBar(){
   if(!DEMO)return '';
   return info('🧪','gray','Das ist ein Beispiel','Probiere alles aus. Nichts davon wird gespeichert.',btn('Beenden','demoEnd','','link'))+(tab==='heute'?`<div class="chips scroll" role="group" aria-label="Beispieltag">${DEMO_SCS.map((x,i)=>chip(i===demoSc,'demoDay',i,x.t)).join('')}</div>`:'');
@@ -1053,7 +1069,7 @@ function locSearch(){
 }
 function vSetup(){
   const L=S.garden.loc,n=(L?1:0)+(S.hasIrr!=null?1:0);
-  return `<div class="page">${head(greeting(),'Noch ein Schritt bis zur ersten Empfehlung')}${impBar()}${sec('Einrichtung',n+' von 3')}
+  return `<div class="page">${startHead()}${impBar()}<p class="hint" style="margin:8px 4px 0">Noch ein Schritt bis zur ersten Empfehlung.</p>${sec('Einrichtung',n+' von 3')}
   ${card({e:'📍',tone:'sky',title:'Ort',line:L?esc(L.name):'Für die Wetterprognose',act:'sheet',val:'place',check:'sheet',st:L?'done':''})}
   ${card({e:'🌼',tone:'leaf',title:'Was wächst bei dir?',line:'Jetzt · etwa 1 Minute',act:'wizAt',val:2,check:'wizAt',st:'due'})}
   ${card({e:'💦',tone:'mint',title:'Bewässerung',line:S.hasIrr==null?'Optional · für genaue Laufzeiten':S.hasIrr?S.systems.length+' erfasst':'Von Hand',act:'wizAt',val:3,check:'wizAt',st:S.hasIrr!=null?'done':''})}
@@ -1064,7 +1080,7 @@ function vCheck(){
   const back=c.age>=3&&S.last?info('👋','sun',`Letzter Eintrag vor ${c.age} Tagen`,'Der Boden hat sich seither verändert. Mach die Fingerprobe bitte neu.'):'';
   const place=!DEMO&&!S.garden.loc?info('📍','sky','Ohne Ort kein Wetterbericht','Mit deinem Ort holt die App Regen und Temperatur selbst.',btn('Ort wählen','sheet','place','link')):'';
   const err=fcErr&&!fcFresh()?note('warn',`Der Wetterbericht konnte nicht geladen werden. Du kannst die Werte selbst eintragen.${btn('Nochmals versuchen','wxLoad','','link')}`):'';
-  return `<div class="page">${head(greeting(),longDate(nowD()))}${demoBar()}${impBar()}
+  return `<div class="page">${startHead()}${demoBar()}${impBar()}
   ${hero('sun','Zeit für den Tagescheck 👆',open?'Tippe an, was fehlt.':'Alles da, kurz bestätigen.',[ok,it.length])}${back}${place}${err}
   ${sec('Stimmt das heute?',open?open+' offen':'')}
   ${it.map(i=>card({e:i.e,tone:i.tone,title:i.t,line:i.line,act:'item',val:i.k,st:i.due?'due':'',check:'itemOk',checkLabel:i.t+(i.ok?': geprüft':': bestätigen')}).replace('class="card ','class="card '+(i.ok?'is-ok ':''))).join('')}
@@ -1094,7 +1110,7 @@ function vResult(R){
   const top=all?`<section class="party" style="margin-top:12px">${confetti()}<div><div class="em" aria-hidden="true">🌻</div><h2>Alles gegossen!</h2><p>Dein Garten ist für heute versorgt.<br>Nächster Check: ${inDays(next)}.</p>${n>1&&!DEMO?`<div class="pills" style="justify-content:center"><span>🔥 ${n} Tage in Folge dabei</span></div>`:''}</div></section>`
     :hero(mood[0],mood[1],mood[2],R.tasks.length?[done.length,R.tasks.length]:null);
   const rest=R.zr.filter(z=>z.status!=='go'||(z.mins&&!z.dom)),wk=weekPlan(R.sysNeed);
-  return `<div class="page">${head(all?`Geschafft${ui.name&&!DEMO?', '+esc(ui.name):''} 🎉`:greeting(),longDate(nowD()))}${demoBar()}${DEMO?note('','<b>'+DEMO_SCS[demoSc].t+'.</b> '+DEMO_SCS[demoSc].desc):''}${impBar()}${top}
+  return `<div class="page">${startHead()}${demoBar()}${DEMO?note('','<b>'+DEMO_SCS[demoSc].t+'.</b> '+DEMO_SCS[demoSc].desc):''}${impBar()}${top}
   ${R.alerts.length?`<div style="margin-top:12px">${R.alerts.map(a=>note(...a)).join('')}</div>`:''}
   ${open.length?sec('Das ist heute zu tun',open.length+' offen')+open.map(taskCard).join(''):''}
   ${done.length?sec('Erledigt',done.length+' von '+R.tasks.length)+done.map(taskCard).join(''):''}
@@ -1154,10 +1170,11 @@ function vMore(){
   const g=S.garden,r=(e,tone,title,line,val,act='sheet')=>card({e,tone,title,line,act,val});
   return `<div class="page">${head('Mehr','Gartenbewässerung von SIMPX')}${demoBar()}
   ${sec('Dein Garten')}${r('📍','sky','Ort',g.loc?esc(g.loc.name):'Noch nicht gewählt','place')}${r('🪱','sand','Boden und Sonne',SOIL[g.soil].n[0].toUpperCase()+SOIL[g.soil].n.slice(1)+' · '+SUN[g.sun],'ground')}${r('📐','gray','Masse für den Plan',`${g.w} × ${g.l} m`,'size')}
-  ${sec('App')}${r('👋','sun','Dein Name',ui.name?esc(ui.name):'Für die Begrüssung','name')}${r('🌗','gray','Darstellung',{auto:'Wie auf dem Gerät eingestellt',light:'Hell',dark:'Dunkel'}[ui.theme],'theme')}${DEMO?'':r('🏡','leaf','Beispielgarten','Vier Tage zum Ausprobieren','','demo')}
-  ${sec('Hilfe')}${r('📖','lilac','So funktioniert’s','Kurze Anleitung','guide')}${r('🎬','rose','Erklärvideo','4 Minuten · zeigt noch das bisherige Design','video')}${r('🔒','mint','Datenschutz','Was gespeichert und übertragen wird','privacy')}
+  ${sec('App')}${r('👋','sun','Dein Name',ui.name?esc(ui.name):'Für die Begrüssung','name')}${DEMO?'':r('🏡','leaf','Beispielgarten','Vier Tage zum Ausprobieren','','demo')}
+  ${sec('Hilfe')}${r('📖','lilac','Hilfe','Kurze Anleitung','guide')}${r('🎬','rose','Erklärvideo','4 Minuten · zeigt noch das bisherige Design','video')}${r('🔒','mint','Datenschutz','Was gespeichert und übertragen wird','privacy')}
   ${DEMO?'':sec('Deine Angaben')+r('💾','sea','Angaben sichern','Als Datei oder Text','export')+r('📄','gray','Garten einlesen','Gesicherte Angaben oder Plan','import')+r('🗑️','rose','Neu beginnen','Alle Angaben löschen','reset')}
-  <p class="fine">Richtwerte, keine Messungen. Die App schaltet keine Anlage ein oder aus.<br>Version 18</p></div>`;
+  <p class="fine">Richtwerte, keine Messungen. Die App schaltet keine Bewässerung ein oder aus.<br>Version 19</p>
+  ${sec('Darstellung')}${seg('theme',[['light','☀️ Hell'],['dark','🌙 Dunkel'],['auto','Wie das Gerät']],ui.theme)}</div>`;
 }
 const SUN={'1.15':'überwiegend sonnig','1':'gemischt','0.8':'überwiegend schattig'};
 
@@ -1177,7 +1194,7 @@ function vPlan(){
   return `<div class="plan"><div class="wiz-top"><span></span><span>Garten zeichnen</span><button type="button" data-action="planDone" aria-label="Schliessen">${icon('x')}</button></div>
   ${sys.length?`<div style="margin:6px 0">${seg('planMode',[['z','Zonen'],['i','Bewässerung']],planMode)}</div>`:''}
   <div class="chips scroll" role="group" aria-label="Was zeichnest du?">${tools}</div>
-  <p class="hint" style="text-align:center;margin:0 0 8px">${i?'Fahre über die Flächen, die diese Anlage bewässert.':tool==='plant'?'Tippe auf das Feld, wo die Pflanze steht.':'Fahre mit dem Finger über die Felder.'} Ein Feld ist etwa ${String(g.cm).replace('.',',')} m breit.</p>
+  <p class="hint" style="text-align:center;margin:0 0 8px">${i?'Fahre über die Flächen, die diese Bewässerung erreicht.':tool==='plant'?'Tippe auf das Feld, wo die Pflanze steht.':'Fahre mit dem Finger über die Felder.'} Ein Feld ist etwa ${String(g.cm).replace('.',',')} m breit.</p>
   <div class="gridbox">${planImg&&tplOn?`<img id="tplImg" src="${planImg}" alt="">`:''}<div id="grid" class="pgrid ${planImg&&tplOn?'tpl':''}"></div></div>
   <div class="plan-tools"><button type="button" class="chip" data-action="undo" id="undoBtn">↶ Rückgängig</button>${btn('📐 Masse','sheet','size','chip')}${planImg?chip(tplOn,'tpl','','🖼️ Vorlage'):''}</div>
   <p class="hint" id="areas" style="text-align:center;margin-bottom:12px" aria-live="polite"></p>${btn('Fertig','planDone','','primary')}</div>`;
@@ -1280,7 +1297,7 @@ let zpicks={};
 const SHEETS={
   add:()=>['Was möchtest du ergänzen?',pickRow(false,'sheet','addZone','🌼','Zone','Rasen, Beet, Hecke …')+pickRow(false,'sheet','addSys','💦','Bewässerung','Regner, Tropfschlauch …')+pickRow(false,'sheet','addPlant','🌸','Pflanze','Neues braucht öfter Wasser')],
   addZone:()=>['Zone hinzufügen',pickRow(false,'pickFile','plan','📸','Plan fotografieren oder laden',canAI()?'Zonen werden vorgeschlagen':'Zum Nachzeichnen auf dem Bild')+pickRow(false,'zonesList','','📋','Aus Liste wählen','Rasen, Beet, Hecke, Bäume …')+pickRow(false,'plan','z','✏️','Selbst zeichnen','Mit dem Finger auf dem Raster')+busyHTML()],
-  addSys:()=>['Bewässerung hinzufügen',pickRow(false,'pickFile','irr','📸','Plan fotografieren oder laden',canAI()?'Anlagen werden vorgeschlagen':'Zum Nachzeichnen auf dem Bild')+pickRow(false,'sheet','sysNew','📋','Aus Liste wählen','Versenkregner, Tropfschlauch …')+(activeSystems().length?pickRow(false,'plan','i','✏️','Selbst einzeichnen','Welche Flächen bekommt welche Anlage?'):'')+busyHTML()],
+  addSys:()=>['Bewässerung hinzufügen',pickRow(false,'pickFile','irr','📸','Plan fotografieren oder laden',canAI()?'Bewässerungen werden vorgeschlagen':'Zum Nachzeichnen auf dem Bild')+pickRow(false,'sheet','sysNew','📋','Aus Liste wählen','Versenkregner, Tropfschlauch …')+(activeSystems().length?pickRow(false,'plan','i','✏️','Selbst einzeichnen','Welche Bewässerung giesst welche Fläche?'):'')+busyHTML()],
   addPlant:()=>['Pflanze hinzufügen','<p class="hint">Häufige Pflanzen</p><div class="chips" style="margin:8px 0 14px">'+COMMON.map(([n,k],i)=>chip(false,'plantPick',i,k+' '+n)).join('')+'</div>'+pickRow(false,'plantPick','own','✏️','Selbst eingeben','Name, Art und Zone')+pickRow(false,'plantOnPlan','','🗺️','Im Plan setzen','Tippe auf das passende Feld')],
   zonesList:()=>['Was kommt dazu?',zonePicker(zpicks,'zPick')+`<div class="stack">${btn('Hinzufügen','zAdd','','primary',!Object.keys(zpicks).length)}</div>`],
   zone(k){
@@ -1288,7 +1305,7 @@ const SHEETS={
     const R=recheck?null:todayResult(),z=R&&R.zr.find(x=>x.k===k),drawn=drawnAreas()[k],q=zoneSys(k),pl=S.plants.filter(p=>plantZone(p)===k);
     const res=z?`<p class="lead">${zoneAct(z)}</p><p>${z.reason}</p>${z.status==='go'?`<div class="nums"><div>Wasserbedarf<b>${Math.round(z.litres)} l</b></div><div>Pro m²<b>${z.mm.toFixed(0)} l</b></div><div>Wieder prüfen<b>${z.daysNext<=1?'morgen':'in '+z.daysNext+' Tagen'}</b></div></div>`:''}${zoneNotes(z).map(n=>note(...n)).join('')}`:'';
     return [`${ZONE_EMOJI[k][0]} ${ZONES[k].n}`,res+`<div class="arearow" style="margin-top:14px">${drawn?`<span style="flex:1">Fläche aus deinem Plan</span><span>${m2(a)}</span>`:`<label for="zArea">Fläche</label>${numInp('zArea',Math.round(a),`min="1" max="10000" data-area="${k}"`)}<span>m²</span>`}</div>
-    ${fold('Einzelheiten',`<ul><li>${q.sys?`Bewässerung: ${esc(q.sys.name)} (${IRR_NAMES[q.sys.type]})`:'Keine Anlage zugeordnet, deshalb von Hand giessen.'}</li>${z?`<li>Boden: ${esc(z.src)}</li><li>Wasserreserve, bevor die Pflanzen leiden: etwa ${z.raw.toFixed(0)} Liter pro m²</li>${z.mins?`<li>Die Anlage bringt etwa ${z.rate.toFixed(0)} Liter pro m² und Stunde.</li>`:''}`:''}${pl.length?`<li>Hier wachsen: ${pl.map(p=>p.kind+' '+esc(p.name)).join(', ')}</li>`:''}</ul>${z&&k.startsWith('lawn')&&z.status==='go'?'<p>Zum Vergleich: Die Faustregel für Rasen bei Hitze lautet etwa 15 Liter pro m², ein- bis zweimal pro Woche.</p>':''}`)}
+    ${fold('Einzelheiten',`<ul><li>${q.sys?`Bewässerung: ${esc(q.sys.name)} (${IRR_NAMES[q.sys.type]})`:'Keine Bewässerung zugeordnet, deshalb von Hand giessen.'}</li>${z?`<li>Boden: ${esc(z.src)}</li><li>Wasserreserve, bevor die Pflanzen leiden: etwa ${z.raw.toFixed(0)} Liter pro m²</li>${z.mins?`<li>Die Bewässerung bringt etwa ${z.rate.toFixed(0)} Liter pro m² und Stunde.</li>`:''}`:''}${pl.length?`<li>Hier wachsen: ${pl.map(p=>p.kind+' '+esc(p.name)).join(', ')}</li>`:''}</ul>${z&&k.startsWith('lawn')&&z.status==='go'?'<p>Zum Vergleich: Die Faustregel für Rasen bei Hitze lautet etwa 15 Liter pro m², ein- bis zweimal pro Woche.</p>':''}`)}
     ${fold('Tipps',tipsHTML([k]))}<div class="stack">${z?btn('Bodenfeuchte ändern','soilNow',k):''}${drawn?btn('Im Plan bearbeiten','plan','z'):''}${btn('Zone entfernen','zDel',k,'link danger')}</div>`];
   },
   soil(k){
@@ -1330,18 +1347,17 @@ const SHEETS={
   },
   week(i){
     const R=todayResult(),w=R&&weekPlan(R.sysNeed).find(x=>x.i===+i);if(!w)return null;
-    return [`${esc(w.s.name)}: ${w.v}`,`<p>${w.msg}</p><p class="hint">Dein Plan liefert etwa ${w.del.toFixed(0)} Liter pro m² in der Woche. Gebraucht werden nach Abzug des Regens etwa ${w.nd.toFixed(0)} Liter pro m².${w.s.ctrl==='smart'?' Mit Bodenfeuchtesensor sollte die Anlage selbst nach Bedarf regeln. Prüfe dort die Einstellung.':''}</p><div class="stack">${btn('Wochenplan ändern','sheet','sys:'+w.i)}</div>`];
+    return [`${esc(w.s.name)}: ${w.v}`,`<p>${w.msg}</p><p class="hint">Dein Plan liefert etwa ${w.del.toFixed(0)} Liter pro m² in der Woche. Gebraucht werden nach Abzug des Regens etwa ${w.nd.toFixed(0)} Liter pro m².${w.s.ctrl==='smart'?' Mit Bodenfeuchtesensor sollte die Bewässerung selbst nach Bedarf laufen. Prüfe dort die Einstellung.':''}</p><div class="stack">${btn('Wochenplan ändern','sheet','sys:'+w.i)}</div>`];
   },
   name:()=>['Wie heisst du?',`${inp('nameIn',ui.name,'type="text" maxlength="30" aria-label="Dein Name" autocomplete="given-name"')}<p class="hint" style="margin-top:8px">Nur für die Begrüssung, bleibt auf diesem Gerät.</p><div class="stack">${btn('Speichern','nameSet','','primary')}</div>`],
-  theme:()=>['Darstellung',seg('theme',[['auto','Automatisch'],['light','Hell'],['dark','Dunkel']],ui.theme)],
   export:()=>['Angaben sichern',`<p class="hint">Deine Angaben liegen nur auf diesem Gerät. Mit der Datei kannst du sie später oder auf einem anderen Gerät unter «Garten einlesen» wiederherstellen.</p><div class="stack">${btn('Als Datei sichern','expFile','','primary')}${btn('Text kopieren','expCopy')}</div><p class="hint" id="expMsg" role="status" style="margin:12px 0"></p>${fold('Text anzeigen',`<textarea id="expTxt" readonly aria-label="Gesicherte Angaben">${esc(profileJson())}</textarea>`)}`],
   import:()=>['Garten einlesen',pickRow(false,'pickFile','plan','📄','Datei oder Foto wählen','Gesicherte Angaben, Bild, PDF oder Text')+`<h3>Oder Text einfügen</h3><textarea id="impTxt" aria-label="Text einfügen" placeholder="Gesicherte Angaben oder Beschreibung deines Gartens">${esc(impText)}</textarea><div class="stack">${btn('Text einlesen','impText','','primary')}</div>`+(canAI()?'<p class="hint" style="margin-top:10px">Bilder und PDFs werden zur Auswertung an Claude übermittelt. Du wirst vorher gefragt.</p>':'<p class="hint" style="margin-top:10px">Ein Foto dient als Vorlage zum Nachzeichnen. Es verlässt dein Gerät nicht.</p>')+busyHTML()],
   replace:()=>pendingImport?['Bisherigen Garten ersetzen?',`<p>Beim Einlesen von «${esc(pendingImport.label)}» werden deine jetzigen Zonen, Pflanzen und Bewässerungen überschrieben.</p><div class="stack">${btn('Ersetzen','impReplace','','primary')}${btn('Zuerst sichern','sheet','export')}${btn('Abbrechen','closeSheet','','link')}</div>`]:null,
   reset:()=>['Wirklich neu beginnen?',`<p>Alle Angaben zu deinem Garten werden auf diesem Gerät gelöscht. Das lässt sich nicht rückgängig machen.</p><div class="stack">${btn('Alles löschen','resetDo','','primary')}${btn('Zuerst sichern','sheet','export')}${btn('Abbrechen','closeSheet','','link')}</div>`],
-  guide:()=>['So funktioniert’s',`<p>Die App sagt dir jeden Tag, ob dein Garten Wasser braucht und wie viel. Eingerichtet ist sie in etwa 2 Minuten.</p>
-  ${fold('1. Einrichten','<p>Ort wählen, antippen, was bei dir wächst, und angeben, wie du giesst. Mehr braucht es für die erste Empfehlung nicht.</p>',true)}${fold('2. Tagescheck','<p>Regen und Temperatur holt die App selbst. Du prüfst mit dem Finger, wie feucht die Erde etwa 5 cm tief ist, und bestätigst mit dem Kreis rechts. Beim nächsten Mal sind deine letzten Angaben schon da.</p>')}${fold('3. Giessen und abhaken','<p>Unter «Heute» steht, wie lange jede Anlage laufen soll und wo du von Hand giesst. Jede Anlage läuft nur einmal, auch wenn sie mehrere Zonen versorgt. Tippe eine Karte an, um Menge und Gründe zu sehen.</p>')}${fold('Genauer werden','<p>Unter «Zonen» kannst du deinen Garten zeichnen, Bewässerungen erfassen und mit dem Eimertest messen, wie viel Wasser herauskommt. Eine Stelle im Rasen, die schneller leidet, malst du als «empfindliche Stelle».</p>')}${fold('Grenzen','<p>Die App gibt Richtwerte und schaltet keine Anlage. Passt die Empfehlung nicht zu deinem Eindruck, vertraue der Fingerprobe.</p>')}`],
+  guide:()=>['Hilfe',`<div class="help-sheet"><div class="alert"><h3>Richtwerte, keine Messungen</h3><p>Passt die Empfehlung nicht zu deinem Eindruck, vertraue der Fingerprobe. Die App schaltet keine Bewässerung ein oder aus.</p></div><p style="margin:0 4px 12px">Die App sagt dir jeden Tag, ob dein Garten Wasser braucht und wie viel. Eingerichtet ist sie in etwa 2 Minuten.</p>
+  ${fold('1. Einrichten','<p>Ort wählen, antippen, was bei dir wächst, und angeben, wie du giesst. Mehr braucht es für die erste Empfehlung nicht.</p>')}${fold('2. Tagescheck','<p>Regen und Temperatur holt die App selbst. Du prüfst mit dem Finger, wie feucht die Erde etwa 5 cm tief ist, und bestätigst mit dem Kreis rechts. Beim nächsten Mal sind deine letzten Angaben schon da.</p>')}${fold('3. Giessen und abhaken','<p>Unter «Heute» steht, wie lange jede Bewässerung laufen soll und wo du von Hand giesst. Jede läuft nur einmal, auch wenn sie mehrere Zonen versorgt. Tippe eine Karte an, um Menge und Gründe zu sehen.</p>')}${fold('Genauer werden','<p>Unter «Zonen» kannst du deinen Garten zeichnen, Bewässerungen erfassen und mit dem Eimertest messen, wie viel Wasser herauskommt. Eine Stelle im Rasen, die schneller leidet, malst du als «empfindliche Stelle».</p>')}${fold('Datenschutz',privacyList())}</div>`],
   video:()=>['Erklärvideo','<video controls playsinline preload="metadata" src="erklaervideo.mp4"></video><p class="hint">Das Video zeigt noch das bisherige Design. Die Berechnung und der Ablauf im Alltag sind gleich geblieben.</p>'],
-  privacy:()=>['Datenschutz',`<ul><li>Deine Angaben werden nur in diesem Browser gespeichert. Löschst du die Browserdaten, sind sie weg.</li><li>Für den Wetterbericht schickt die App die Koordinaten deines Orts an Open-Meteo, für die Ortssuche den eingegebenen Namen.</li><li>${canAI()?'Pläne und Fotos werden nur nach deiner Zustimmung zur Auswertung an Claude übermittelt.':'Fotos bleiben auf deinem Gerät.'}</li><li>Beim Einlesen eines PDF lädt die App ein Leseprogramm von cdnjs.cloudflare.com.</li></ul>`]
+  privacy:()=>['Datenschutz',privacyList()]
 };
 function busyHTML(){return `<div role="status">${busy?`<p class="note">${esc(busy)}</p>`:''}</div>`}
 function setBusy(t){busy=t;if(sheet)drawSheet()}
