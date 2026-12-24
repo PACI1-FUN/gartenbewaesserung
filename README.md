@@ -1,6 +1,6 @@
 # Gartenbewässerung
 
-Sagt dir jeden Tag, ob und wie viel dein Garten Wasser braucht: weder zu viel noch zu wenig. Teil der App-Familie SIMPX.
+Sagt dir jeden Tag, ob und wie viel dein Garten Wasser braucht: weder zu viel noch zu wenig. Teil der App-Familie DAYEZO.
 
 - **App öffnen:** https://paci1-fun.github.io/gartenbewaesserung/
 - Wetterdaten: [Open-Meteo.com](https://open-meteo.com/) (Lizenz CC BY 4.0, kostenlos für nicht-kommerzielle Nutzung)
@@ -19,7 +19,7 @@ Die Empfehlungen sind Richtwerte, keine Messungen. Prototyp.
 
 - `index.html`: Styles, Berechnung (`compute`) und Oberfläche, ohne Build-Schritt
 - `fonts/`: Fredoka und Nunito (SIL Open Font License), `assets/`: App-Icon, `erklaervideo.mp4`: Rundgang (noch im alten Design)
-- Design: `.claude/skills/simpx-ui-app/`, App-Farbe Grün #2E8B57
+- Design: `.claude/skills/dayezo-ui-app/`, App-Farbe Grün #2E8B57
 
 ## Gespeicherte Daten
 

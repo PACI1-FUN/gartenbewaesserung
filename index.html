@@ -12,7 +12,7 @@
 <link rel="icon" href="assets/favicon-32.png" sizes="32x32" type="image/png">
 <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
 <style>
-/* SIMPX-Design: helle Karten, App-Farbe nur für aktiven Tab, „+“ und Fälliges. Tokens siehe .claude/skills/simpx-ui-app */
+/* DAYEZO-Design: helle Karten, App-Farbe nur für aktiven Tab, „+“ und Fälliges. Tokens siehe .claude/skills/dayezo-ui-app */
 @font-face { font-family: Fredoka; src: url(fonts/fredoka-latin-600-normal.woff2) format("woff2"); font-weight: 600; font-display: swap; }
 @font-face { font-family: Nunito; src: url(fonts/nunito-latin-600-normal.woff2) format("woff2"); font-weight: 400 600; font-display: swap; }
 @font-face { font-family: Nunito; src: url(fonts/nunito-latin-800-normal.woff2) format("woff2"); font-weight: 700 800; font-display: swap; }
@@ -894,7 +894,7 @@ const ICONS={
 };
 const icon=(n,cls='')=>`<svg class="${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${ICONS[n]}</svg>`;
 const MARK='<svg aria-hidden="true" width="22" height="22" viewBox="0 0 48 48"><circle cx="24" cy="24" r="20" fill="none" stroke="#2E8B57" stroke-width="6.5" stroke-linecap="round" stroke-dasharray="11.89 125.66" stroke-dashoffset="-0.00" transform="rotate(-90 24 24)"/><circle cx="24" cy="24" r="20" fill="none" stroke="#D97724" stroke-width="6.5" stroke-linecap="round" stroke-dasharray="11.89 125.66" stroke-dashoffset="-20.94" transform="rotate(-90 24 24)"/><circle cx="24" cy="24" r="20" fill="none" stroke="#00809D" stroke-width="6.5" stroke-linecap="round" stroke-dasharray="11.89 125.66" stroke-dashoffset="-41.89" transform="rotate(-90 24 24)"/><circle cx="24" cy="24" r="20" fill="none" stroke="#D62839" stroke-width="6.5" stroke-linecap="round" stroke-dasharray="11.89 125.66" stroke-dashoffset="-62.83" transform="rotate(-90 24 24)"/><circle cx="24" cy="24" r="20" fill="none" stroke="#9B3FD1" stroke-width="6.5" stroke-linecap="round" stroke-dasharray="11.89 125.66" stroke-dashoffset="-83.78" transform="rotate(-90 24 24)"/><circle cx="24" cy="24" r="20" fill="none" stroke="#3F5BD9" stroke-width="6.5" stroke-linecap="round" stroke-dasharray="11.89 125.66" stroke-dashoffset="-104.72" transform="rotate(-90 24 24)"/><path d="M16 24.5l5.5 5.5L32.5 18.5" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></svg>';
-// Illustration aus dem SIMPX-Skill (assets/art.py); mode: go = giessen, rain = Regen, frost, sonst Sonne
+// Illustration aus dem DAYEZO-Skill (assets/art.py); mode: go = giessen, rain = Regen, frost, sonst Sonne
 function art(mode){
   const drop=(x,y,s=.9)=>`<path transform="translate(${x} ${y}) scale(${s})" d="M0 -6 C3 -2 5 1 5 3 a5 5 0 0 1 -10 0 c0 -2 2 -5 5 -9z"/>`;
   const flake=(x,y)=>`<path transform="translate(${x} ${y})" d="M0 -5V5M-4.3 -2.5L4.3 2.5M-4.3 2.5L4.3 -2.5"/>`;
@@ -1020,7 +1020,7 @@ function hero(mode,big,small,ring){
 const privacyList=()=>`<ul><li>Deine Angaben werden nur in diesem Browser gespeichert. Löschst du die Browserdaten, sind sie weg.</li><li>Für den Wetterbericht schickt die App die Koordinaten deines Orts an Open-Meteo, für die Ortssuche den eingegebenen Namen.</li><li>${canAI()?'Pläne und Fotos werden nur nach deiner Zustimmung zur Auswertung an Claude übermittelt.':'Fotos bleiben auf deinem Gerät.'}</li><li>Beim Einlesen eines PDF lädt die App ein Leseprogramm von cdnjs.cloudflare.com.</li></ul>`;
 const helpBtn=()=>btn('Hilfe','sheet','guide','help');
 const head=(h,p)=>`<header class="page-head"><div class="hrow"><h1>${h}</h1>${helpBtn()}</div><p>${p}</p></header>`;
-/* Kopf des Startbildschirms, in allen SIMPX-Apps gleich: App-Name, Begrüssung, Datum, rechts die Hilfe */
+/* Kopf des Startbildschirms, in allen DAYEZO-Apps gleich: App-Name, Begrüssung, Datum, rechts die Hilfe */
 const startHead=()=>`<header class="page-head"><p class="app">Gartenbewässerung</p><div class="hrow"><h1>${greeting()}</h1>${helpBtn()}</div><p>${longDate(nowD())}</p></header>`;
 function demoBar(){
   if(!DEMO)return '';
@@ -1036,7 +1036,7 @@ function impBar(){
   return note('warn',`<b>Aus «${esc(I.label)}» übernommen.</b> Bitte prüfe Zonen, Masse und Bewässerung.${li.length?'<ul>'+li.map(x=>'<li>'+x+'</li>').join('')+'</ul>':''}<div>${btn('Alles geprüft','impOk','','link')}</div>`);
 }
 function vWelcome(){
-  return `<div class="welcome"><div class="art">${art('go')}</div><div class="copy"><div class="mark">${MARK}SIMPX</div><h1>Weder zu viel noch zu wenig giessen 🌱</h1><p>Jeden Morgen eine klare Ansage für jede Ecke deines Gartens. Das Wetter rechnet die App selbst ein.</p><div class="pills"><span>⏱️ Start in 2 Min.</span><span>🌦️ Wetter inklusive</span><span>💧 Wasser sparen</span></div></div>
+  return `<div class="welcome"><div class="art">${art('go')}</div><div class="copy"><div class="mark">${MARK}DAYEZO</div><h1>Weder zu viel noch zu wenig giessen 🌱</h1><p>Jeden Morgen eine klare Ansage für jede Ecke deines Gartens. Das Wetter rechnet die App selbst ein.</p><div class="pills"><span>⏱️ Start in 2 Min.</span><span>🌦️ Wetter inklusive</span><span>💧 Wasser sparen</span></div></div>
   <div class="foot">${btn('Meinen Garten einrichten','start','','primary')}${btn('🏡 Beispielgarten ansehen','demo')}<div style="display:flex;justify-content:center;flex-wrap:wrap">${btn('So funktioniert’s','sheet','guide','link')}${btn('Gesicherten Garten laden','sheet','import','link')}</div></div></div>`;
 }
 const QUICK=[['lawn','Rasen','Durstig im Sommer',100],['bed','Beet','Stauden, Blumen',15],['veg','Gemüse','Und Kräuter',10],['shrub','Hecke','Sträucher',15],['tree','Bäume','Tiefe Wurzeln',10],['dry','Trockenes','Lavendel, Rosmarin',5]];
@@ -1168,7 +1168,7 @@ function vWeather(){
 }
 function vMore(){
   const g=S.garden,r=(e,tone,title,line,val,act='sheet')=>card({e,tone,title,line,act,val});
-  return `<div class="page">${head('Mehr','Gartenbewässerung von SIMPX')}${demoBar()}
+  return `<div class="page">${head('Mehr','DAYEZO Garten')}${demoBar()}
   ${sec('Dein Garten')}${r('📍','sky','Ort',g.loc?esc(g.loc.name):'Noch nicht gewählt','place')}${r('🪱','sand','Boden und Sonne',SOIL[g.soil].n[0].toUpperCase()+SOIL[g.soil].n.slice(1)+' · '+SUN[g.sun],'ground')}${r('📐','gray','Masse für den Plan',`${g.w} × ${g.l} m`,'size')}
   ${sec('App')}${r('👋','sun','Dein Name',ui.name?esc(ui.name):'Für die Begrüssung','name')}${DEMO?'':r('🏡','leaf','Beispielgarten','Vier Tage zum Ausprobieren','','demo')}
   ${sec('Hilfe')}${r('📖','lilac','Hilfe','Kurze Anleitung','guide')}${r('🎬','rose','Erklärvideo','4 Minuten · zeigt noch das bisherige Design','video')}${r('🔒','mint','Datenschutz','Was gespeichert und übertragen wird','privacy')}
@@ -1584,7 +1584,7 @@ function applyTheme(){
 darkMq.addEventListener('change',applyTheme);
 if(matchMedia('(display-mode: standalone)').matches||navigator.standalone===true){
   const el=document.createElement('div');el.className='splash';el.setAttribute('aria-hidden','true');
-  el.innerHTML=MARK.replace('width="22" height="22"','width="84" height="84"')+'SIMPX<small>Dein Alltag. Einfach gelöst.</small>';document.body.appendChild(el);setTimeout(()=>el.remove(),1100);
+  el.innerHTML=MARK.replace('width="22" height="22"','width="84" height="84"')+'DAYEZO<small>Dein Alltag. Einfach gelöst.</small>';document.body.appendChild(el);setTimeout(()=>el.remove(),1100);
 }
 addEventListener('error',e=>{if(e.message)toast('Fehler in der App: '+e.message)});
 let shownDay=todayStr();
