@@ -22,6 +22,11 @@ android {
             ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
+    lint {
+        // Der SARIF-Bericht stürzt beim Schreiben ab («Index 24 out of bounds»). Geprüft wird weiterhin alles, Fehler brechen den Bau ab.
+        sarifReport = false
+        textReport = true
+    }
     buildTypes {
         release {
             minifyEnabled true
