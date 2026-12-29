@@ -1593,6 +1593,7 @@ const BUCKET='<ol><li>Stelle einen 10-Liter-Eimer unter den Hahn, an dem diese B
 // Richtwerte für Eimertest und Wasserleistung (mm pro Stunde), je nach Art
 const RATE_RANGE={pop:[8,40,'Versenkregner (Getrieberegner 8–15, Sprühdüsen 25–40)'],square:[5,12,'Viereckregner'],impulse:[5,10,'Impulsregner'],circle:[8,15,'Kreisregner'],sector:[8,15,'Sektorenregner'],mobile:[5,15,'Regner am Schlauch'],drip:[3,8,'Tropfschlauch (je nach Abstand der Tropfer)']};
 const fmtN=v=>String(Math.round(v*10)/10).replace('.',',');
+const BUCKET_WHY='<p class="hint" style="margin:0 4px 8px"><b>Warum beides?</b> Die Sekunden zeigen, wie viele Liter pro Minute herauskommen. Die Fläche zeigt, worauf sich diese Liter verteilen: 20 Liter pro Minute sind auf 20 m² viel (60 mm pro Stunde), auf 200 m² wenig (6 mm pro Stunde). Erst aus beidem berechnet die App, wie lange die Bewässerung laufen muss. Gemeint ist die Fläche, die gleichzeitig nass wird.</p>';
 function bucketHint(s){
   const r=RATE_RANGE[s.type]||[5,15,'Regner'],lpm=s.bucket?600/s.bucket:null,mm=s.bucket&&s.covered?rateOf({bucket:s.bucket,covered:s.covered}):null;
   let you='';
@@ -1690,7 +1691,7 @@ const SHEETS={
     const n=(k,l,at)=>field(l,numInp('sy_'+k,s[k],`data-sys="${i}:${k}" ${at}`),'sy_'+k),many=activeSystems().filter(x=>x.type!=='manual').length>1;
     return ['Eimertest 🪣',`${many?`<p class="hint">Für deine Bewässerung «${esc(s.name||IRR_NAMES[s.type])}».</p>`:''}
     <h3>So geht der Eimertest (2 Min.)</h3>${BUCKET}
-    <h3>Wie viel Wasser kommt heraus?</h3><div class="row">${n('bucket','Eimer voll in Sek.','min="1" max="600"')}${n('covered','Fläche in m²','min="1" max="5000"')}</div>
+    <h3>Wie viel Wasser kommt heraus?</h3>${BUCKET_WHY}<div class="row">${n('bucket','Eimer voll in Sek.','min="1" max="600"')}${n('covered','Fläche in m²','min="1" max="5000"')}</div>
     ${bucketHint(s)}
     ${fold('Genauer bei Regnern: Dosentest (20 Min.)',CANS+`<div class="row">${n('rate','Wasserleistung (mm pro Stunde)','min="0.5" max="60" step="0.5"')}</div>`,!!s.rate)}
     <div class="stack">${btn('Fertig','closeSheet','','primary')}</div>`];
@@ -1700,7 +1701,7 @@ const SHEETS={
     const n=(k,l,at)=>field(l,numInp('sy_'+k,s[k],`data-sys="${i}:${k}" ${at}`),'sy_'+k),sel=(k,l,o)=>field(l,`<select id="sy_${k}" data-sys="${i}:${k}">${o.map(([v,t])=>`<option value="${v}"${s[k]===v?' selected':''}>${t}</option>`).join('')}</select>`,'sy_'+k);
     return [`${SYS_EMOJI[s.type]} ${esc(s.name||IRR_NAMES[s.type])}`,`<div class="row">${field('Name',inp('sy_name',s.name,`type="text" maxlength="40" data-sys="${i}:name"`),'sy_name')}${sel('type','Art',SYS_TYPES.map(t=>[t,IRR_NAMES[t]]))}</div>
     <h3>Welche Bereiche giesst sie?</h3>${drawn?`<p class="hint">Im Plan eingezeichnet: ${servesText(s,i)}.</p>`:ks.length?`${multi()?'<p class="hint" style="margin-top:0">Eine Bewässerung kann Bereiche in mehreren Zonen giessen.</p>':''}<div class="chips">${ks.map(k=>chip((s.zones||[]).includes(k),'sysZone',i+':'+k,ZONE_EMOJI[kk(k)][0]+' '+kName(k))).join('')}</div>`:'<p class="hint">Lege zuerst einen Bereich an.</p>'}${hidIn?'<p class="hint">Im Haus gehen nur Tropfbewässerung oder von Hand.</p>':''}<div>${btn(drawn?'Im Plan bearbeiten':'Stattdessen im Plan einzeichnen','sysDraw',i,'link')}</div>
-    ${man?'':`<h3>Wie viel Wasser kommt heraus?</h3>${fold('So geht der Eimertest (2 Min.)',BUCKET)}<div class="row">${n('bucket','10-Liter-Eimer voll in (Sek.)','min="1" max="600"')}${n('covered','Bewässerte Fläche (m²)','min="1" max="5000"')}</div>${bucketHint(s)}${fold('Genauer bei Regnern: Dosentest (20 Min.)',CANS)}
+    ${man?'':`<h3>Wie viel Wasser kommt heraus?</h3>${fold('So geht der Eimertest (2 Min.)',BUCKET)}${BUCKET_WHY}<div class="row">${n('bucket','10-Liter-Eimer voll in (Sek.)','min="1" max="600"')}${n('covered','Bewässerte Fläche (m²)','min="1" max="5000"')}</div>${bucketHint(s)}${fold('Genauer bei Regnern: Dosentest (20 Min.)',CANS)}
     <h3>Wochenplan (optional)</h3><div class="row">${n('days','Tage pro Woche','min="0" max="7"')}${n('mins','Minuten pro Lauf','min="0" max="240"')}${field('Startzeit',inp('sy_start',s.start,`type="text" placeholder="05:30" data-sys="${i}:start"`),'sy_start')}</div>
     ${fold('Weitere Angaben',`<div class="row">${sel('ctrl','Steuerung',[['none','Von Hand ein- und ausschalten'],['timer','Zeitschaltuhr'],['rain','Zeitschaltuhr mit Regensensor'],['smart','Bodenfeuchtesensor']])}${n('rate','Wasserleistung (mm pro Stunde)','min="0.5" max="60" step="0.5"')}${n('nzones','Ventile / Kreise','min="1" max="12"')}</div>`,!!s.rate||s.nzones>1||(s.ctrl&&s.ctrl!=='none'))}`}
     <div class="stack">${btn('Fertig','closeSheet','','primary')}${btn('Bewässerung entfernen','sysDel',i,'link danger')}</div>`];
