@@ -1473,7 +1473,7 @@ function vMore(){
   ${sec('App')}${r('👋','sun','Dein Name',ui.name?esc(ui.name):'Für die Begrüssung','name')}${r('🌐','lilac',DZ.t('lang'),DZ.name,'lang','dz')}${DEMO?'':r('🏡','leaf','Beispielgarten','Vier Tage zum Ausprobieren','','demo')}
   ${sec('Hilfe')}${r('📖','lilac','Hilfe','Kurze Anleitung','guide')}${r('🎬','rose','Erklärvideo','4 Minuten · zeigt noch das bisherige Design','video')}${r('🔒','mint','Datenschutz','Was gespeichert und übertragen wird','privacy')}
   ${DEMO?'':sec('Deine Angaben')+r('💾','sea','Angaben sichern','Als Datei oder Text','export')+r('📄','gray','Garten einlesen','Gesicherte Angaben oder Plan','import')+r('🗑️','rose','Neu beginnen','Alle Angaben löschen','reset')}
-  <p class="fine">Richtwerte, keine Messungen. Die App schaltet keine Bewässerung ein oder aus.<br>Version 26</p>
+  <p class="fine">Richtwerte, keine Messungen. Die App schaltet keine Bewässerung ein oder aus.<br>Version 27</p>
   ${sec('Darstellung')}${seg('theme',[['light','☀️ Hell'],['dark','🌙 Dunkel'],['auto','Wie das Gerät']],ui.theme)}<div style="margin-top:22px">${r(DZ.mark(34),'gray','DAYEZO',DZ.t('claim'),'dayezo','dz')}</div></div>`;
 }
 const SUN={'1.15':'überwiegend sonnig','1':'gemischt','0.8':'überwiegend schattig'};
@@ -1498,7 +1498,14 @@ function vPlan(){
   <p class="hint" style="text-align:center;margin:0 0 8px">${i?'Fahre über die Flächen, die diese Bewässerung erreicht.':tool==='plant'?'Tippe auf das Feld, wo die Pflanze steht.':'Fahre mit dem Finger über die Felder.'} Ein Feld ist etwa ${String(g.cm).replace('.',',')} m breit.</p>
   <div class="gridbox">${planImg&&tplOn?`<img id="tplImg" src="${planImg}" alt="">`:''}<div id="grid" class="pgrid ${planImg&&tplOn?'tpl':''}"></div></div>
   <div class="plan-tools"><button type="button" class="chip" data-action="undo" id="undoBtn">↶ Rückgängig</button>${btn('📐 Masse','sheet','size','chip')}${planImg?chip(tplOn,'tpl','','🖼️ Vorlage'):''}</div>
-  <p class="hint" id="areas" style="text-align:center;margin-bottom:12px" aria-live="polite"></p>${btn('Fertig','planDone','','primary')}</div>`;
+  <p class="hint" id="areas" style="text-align:center;margin-bottom:12px" aria-live="polite"></p>${i?'':planGiven()}${btn('Fertig','planDone','','primary')}</div>`;
+}
+// Im Plan: die beim Einrichten angegebenen Flächen (Richtwerte) zeigen und änderbar machen
+function planGiven(){
+  const d=drawnAreas(),ks=[...new Set([...Object.keys(S.areas),...Object.keys(d)])].filter(k=>ZONES[k]&&ZONES[k].watered&&!ZONES[k].room);
+  if(!ks.length)return '';
+  return `<h2 class="sec" style="margin-top:4px">Deine Angaben</h2><p class="hint" style="margin:-4px 4px 8px">Das hast du beim Einrichten als Richtwert eingetragen. Du kannst es hier ändern. Sobald ein Bereich eingezeichnet ist, rechnet die App mit der Fläche aus dem Plan.</p>
+  ${ks.map(k=>`<div class="arearow"><label for="pg_${k}">${ZONE_EMOJI[k][0]} ${ZONES[k].n.replace(' (Lavendel …)','')}<small style="display:block;font-weight:600;color:var(--muted)" id="pgd_${k}">${d[k]?'Im Plan: '+m2(d[k]):'Noch nicht im Plan'}</small></label>${numInp('pg_'+k,S.areas[k]!=null?Math.round(S.areas[k]*10)/10:'',`min="0.1" max="10000" step="any" placeholder="–" data-area="${K(S.zi,k)}"`)}<span>m²</span></div>`).join('')}`;
 }
 function sizeGrid(){
   const e=$('grid');if(!e)return;const g=geom();
@@ -1530,6 +1537,7 @@ function planInfo(){
   if(planMode==='z')o=Object.entries(drawnAreas()).map(([k,v])=>`${ZONES[k].n.replace(' (Haus, Weg, Terrasse)','').replace(' (Lavendel …)','')} ${m2(v)}`);
   else{const ca=geom().cellArea,c={};S.icells.forEach(s=>{if(s)c[s]=(c[s]||0)+ca});o=Object.entries(c).map(([k,v])=>`${(S.systems[k-1]||{}).name||'Nr. '+k} ${m2(v)}`)}
   $('areas').textContent=o.length?o.join(' · '):'Noch nichts eingezeichnet.';
+  if(planMode==='z'){const d=drawnAreas();Object.keys(ZONES).forEach(k=>{const e=$('pgd_'+k);if(e)e.textContent=d[k]?'Im Plan: '+m2(d[k]):'Noch nicht im Plan'})}
 }
 let painting=false;
 function cellAt(e){const el=document.elementFromPoint(e.clientX,e.clientY);return el&&el.classList.contains('cell')?parseInt(el.dataset.i):null}
@@ -2020,7 +2028,7 @@ document.addEventListener('change',e=>{
   if(d.rmname){const zi=kz(d.rmname),k=kk(d.rmname),Z=S.zones[zi],v=t.value.trim();if(Z&&v){Z.rooms[k]=v;save();refresh()}else t.value=(Z&&Z.rooms[k])||''}
   if(d.zn!=null){const Z=S.zones[+d.zn];if(Z){Z.name=t.value.trim()||Z.name;t.value=Z.name;save();refresh()}}
   if(d.pots){S.zi=kz(d.pots);geom();const v=Math.round(clampN(t.value,1,500)||0);if(v){S.dims.pot={n:v};S.areas.pot=Math.round(v*POT*100)/100;S.areaOk.pot=true;save();refresh();toast(v+(v===1?' Topf':' Töpfe'))}else t.value=potsOf(d.pots)}
-  if(d.area){S.zi=kz(d.area);geom();const ak=kk(d.area),v=clampN(t.value,.1,10000);if(v){S.areas[ak]=v;(S.areaOk=S.areaOk||{})[ak]=true;if(S.dims)delete S.dims[ak];save();refresh();const l=$('zLen'),w=$('zWid');if(l)l.value='';if(w)w.value=''}else t.value=Math.round(areaOf()[ak]*10)/10}
+  if(d.area){S.zi=kz(d.area);geom();const ak=kk(d.area),v=clampN(t.value,.1,10000);if(v){S.areas[ak]=v;(S.areaOk=S.areaOk||{})[ak]=true;if(S.dims)delete S.dims[ak];save();if(view==='plan')planInfo();else refresh();const l=$('zLen'),w=$('zWid');if(l)l.value='';if(w)w.value='';if(view==='plan')toast('Angabe gespeichert: '+ZONES[ak].n.replace(' (Lavendel …)','')+' '+m2(v))}else t.value=S.areas[ak]!=null?Math.round(S.areas[ak]*10)/10:''}
   if(d.dim){
     const [key,f]=d.dim.split(':');S.zi=kz(key);geom();const k=kk(key),v=t.value===''?null:clampN(t.value,0.5,200);
     if(t.value!==''&&v===null){toast('Bitte einen Wert zwischen 0,5 und 200 m eintragen.');t.value='';return}
