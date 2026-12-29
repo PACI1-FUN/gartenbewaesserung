@@ -1,0 +1,21 @@
+// Erzeugt mit «npm run prompts» aus ../index.html. Nicht von Hand ändern.
+const SYS_SCHEMA = '{"name":"kurzer Name, z. B. Versenkregner Rasen","type":"pop"(fest installierte Versenkregner)|"square"(Viereckregner)|"impulse"(Impulsregner)|"circle"(Kreisregner)|"sector"(Sektorenregner)|"mobile"(sonstiger Regner am Schlauch)|"drip"(Tropfbewässerung)|"manual"(von Hand),"ctrl":"none"|"timer"|"rain"(Zeitschaltuhr+Regensensor)|"smart"(Bodenfeuchtesensor),"nzones":Anzahl Ventile/Kreise oder null,"bucket":Eimerfüllzeit für 10 Liter in Sekunden oder null,"covered":bewässerte Fläche in m² oder null,"rate":Niederschlagsrate mm/h oder null,"days":Tage pro Woche oder null,"mins":Minuten pro Lauf oder null,"start":"HH:MM" oder null,"zones":["lawn"|"lawnS"|"bed"|"veg"|"shrub"|"tree"|"dry" – Zonenarten, die dieses System versorgt]}';
+const IRR_GRID_DOC = 'Raster der Bewässerung: {"cols":N,"rows":M,"rows_data":["genau M Zeilen mit je genau N Zeichen"]}, Zeichen: "0" = nicht bewässert, "1"…"9" = Nummer des Systems aus "systems" (1 = erstes System). Zeichne ein, welche Flächen von welchem System bewässert werden (z. B. Versenkregner-Reichweite, Tropfleitung entlang einer Hecke).';
+
+export const planPrompt = () => `Du liest einen Gartenplan bzw. eine Gartenbeschreibung und füllst damit ein Formular einer Bewässerungs-App. Antworte AUSSCHLIESSLICH mit einem JSON-Objekt, ohne Text davor oder danach. Erfinde nichts: Was im Material nicht erkennbar ist, ist null (oder leer).
+Schema:
+{"garden":{"w":Breite in m (horizontale Ausdehnung im Plan) oder null,"l":Länge in m (vertikale Ausdehnung) oder null,"soil":"sand"|"loam"|"clay"|null,"sun":"0.8"(überwiegend schattig)|"1"(gemischt)|"1.15"(überwiegend sonnig)|null},
+"grid":null oder {"cols":N,"rows":M,"rows_data":["genau M Zeilen mit je genau N Zeichen"]} – vereinfachte Zeichnung (Raster) der Gartenfläche von oben gesehen, N und M zwischen 10 und 20, Seitenverhältnis wie der Garten. Zeichne jede erkennbare Fläche ein (Rasen, Beete, Gebäude, Wege, Terrasse, Bäume), damit der Plan wiedererkennbar ist. Nur wenn wirklich kein Plan, Bild oder keine Flächenbeschreibung vorliegt, ist grid null. Zeichen: "." leer/unbekannt, R Rasen, S besonders empfindliche Rasenstelle (nur wenn ausdrücklich genannt, z. B. Neuansaat, Hang, Schatten), B Beet/Stauden, G Gemüse/Kräuter, H Sträucher/Hecke, T Baum/Obstbaum, D trockenheitsliebend (Lavendel, Rosmarin …), X Haus/Weg/Terrasse (nicht bewässern),
+"plants":[{"name":"…","kind":"Baum|Strauch|Staude|Gemüse|Kräuter|Kübel","x":0 bis 1 von links,"y":0 bis 1 von oben,"isNew":true|false}],
+"systems":[${SYS_SCHEMA}] – ALLE erkennbaren Bewässerungssysteme; es können mehrere nebeneinander bestehen (z. B. Versenkregner für Rasen und Bäume, Tropfbewässerung für eine Hecke). Leer, wenn keine Bewässerung erkennbar ist,
+"irr_grid":null oder ${IRR_GRID_DOC} Gleiche Rastergrösse wie "grid",
+"notes":["kurze deutsche Hinweise auf Unsicheres oder Angenommenes"]}
+Hinweise: GARDENA-myGarden-Pläne zeigen Regner, Ventilbox (V1 = 1 Ventil, V3 = 3 Ventile), «Eimerfüllzeit: N Sekunden» und «smart Sensor» (= Bodenfeuchtesensor, ctrl "smart").`;
+
+export const gridPrompt = () => 'Erstelle aus dem Gartenplan bzw. der Beschreibung eine vereinfachte Zeichnung (Raster) der Gartenfläche von oben. Antworte NUR mit JSON: {"rows_data":["genau M Zeilen mit je genau N Zeichen"]}, N und M zwischen 10 und 20, Seitenverhältnis wie der Garten. Zeichen: "." leer/unbekannt, R Rasen, S empfindliche Rasenstelle, B Beet/Stauden, G Gemüse/Kräuter, H Sträucher/Hecke, T Baum, D trockenheitsliebend, X Haus/Weg/Terrasse.';
+
+export const irrPrompt = (w, l) => `Du liest einen Plan, ein Foto oder eine Beschreibung der Bewässerung eines Gartens (Garten ca. ${w} × ${l} m). Antworte AUSSCHLIESSLICH mit einem JSON-Objekt, ohne Text davor oder danach. Erfinde nichts: Unbekanntes ist null.
+Schema:
+{"systems":[${SYS_SCHEMA}] – ALLE erkennbaren Bewässerungssysteme (mehrere nebeneinander sind möglich, z. B. Versenkregner für Rasen und Bäume, Tropfbewässerung für eine Hecke),
+"grid":null oder ${IRR_GRID_DOC} N und M zwischen 10 und 20, Seitenverhältnis wie der Garten.}
+Hinweise: GARDENA-myGarden-Pläne zeigen Regner, Ventilbox (V1 = 1 Ventil, V3 = 3 Ventile), «Eimerfüllzeit: N Sekunden» und «smart Sensor» (ctrl "smart").`;

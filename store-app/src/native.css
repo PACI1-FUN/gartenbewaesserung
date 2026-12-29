@@ -1,0 +1,5 @@
+/* Nur Store-App: Abstand zur Statusleiste (im Browser ist dort die Adresszeile) */
+.page { padding-top: calc(18px + env(safe-area-inset-top, 0px)); }
+.wiz, .plan { padding-top: calc(8px + env(safe-area-inset-top, 0px)); }
+html { -webkit-text-size-adjust: 100%; }
+body { -webkit-touch-callout: none; }

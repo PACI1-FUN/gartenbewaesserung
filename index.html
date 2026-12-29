@@ -314,10 +314,24 @@ const SYS_TYPES=['pop','square','impulse','circle','sector','mobile','drip','man
 const SYS_EMOJI={pop:'💦',square:'💦',impulse:'💦',circle:'💦',sector:'💦',mobile:'💦',drip:'🌿',manual:'🪣'};
 const ZONE_EMOJI={lawn:['🌱','leaf'],lawnS:['🌾','sun'],bed:['🌷','rose'],veg:['🥕','peach'],shrub:['🌿','leaf'],tree:['🌳','mint'],dry:['🌻','lilac'],none:['🏠','gray']};
 
-let DEMO=false,demoSc=0,saveWarned=false;
+/* NATIVE gibt es nur in der Store-App (store-app/src/native.js). Im Browser bleibt alles beim localStorage. */
+const NATIVE=window.DAYEZO_NATIVE||null,KEY='gartenwasser';
+const store=NATIVE?NATIVE.store:{getItem:k=>localStorage.getItem(k),setItem:(k,v)=>localStorage.setItem(k,v),removeItem:k=>localStorage.removeItem(k)};
+let DEMO=false,demoSc=0,saveWarned=false,restored='';
 let S=load()||freshState();
-function load(){try{return JSON.parse(localStorage.getItem('gartenwasser')||'null')}catch(e){return null}}
-function save(){if(DEMO)return;try{localStorage.setItem('gartenwasser',JSON.stringify(S))}catch(e){if(!saveWarned){saveWarned=true;toast('Speichern ist in diesem Browser nicht möglich.')}}}
+function readState(k){try{const o=JSON.parse(store.getItem(k)||'null');return o&&typeof o==='object'&&o.garden&&typeof o.garden==='object'?o:null}catch(e){return null}}
+/* Letzter guter Stand (.bak) und Stand vor dem letzten Update (.vorupdate, nur Store-App). Unlesbares wird aufbewahrt statt überschrieben. */
+function load(){
+  try{
+    const raw=store.getItem(KEY);let o=readState(KEY);
+    if(o){if(raw!==store.getItem(KEY+'.bak'))store.setItem(KEY+'.bak',raw);return o}
+    if(raw&&raw!=='null'){store.setItem(KEY+'.defekt',raw);restored='leer'}
+    for(const k of ['.bak','.vorupdate'])if((o=readState(KEY+k))){restored='bak';return o}
+  }catch(e){}
+  return null;
+}
+function saveFailed(){if(!saveWarned){saveWarned=true;toast(NATIVE?'Speichern hat nicht geklappt. Prüfe den freien Speicherplatz.':'Speichern ist in diesem Browser nicht möglich.')}}
+function save(){if(DEMO)return;try{store.setItem(KEY,JSON.stringify(S))}catch(e){saveFailed()}}
 
 function freshState(){return {garden:{w:10,l:12,soil:'loam',sun:'1'},cells:[],icells:[],plants:[],systems:[],hasIrr:null,done:false,imp:null,areas:{}}}
 
@@ -667,10 +681,10 @@ function shrinkImage(file){
 function loadScript(src){return new Promise((res,rej)=>{const s=document.createElement('script');s.src=src;s.onload=res;s.onerror=()=>rej(new Error('Script nicht ladbar'));document.head.appendChild(s)})}
 
 async function readPdf(file){
-  const V='3.11.174',base='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/'+V+'/';
+  const V='3.11.174',base=NATIVE?'pdfjs/':'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/'+V+'/';
   if(!window.pdfjsLib)await loadScript(base+'pdf.min.js');
   pdfjsLib.GlobalWorkerOptions.workerSrc=base+'pdf.worker.min.js';
-  const pdf=await pdfjsLib.getDocument({data:await file.arrayBuffer()}).promise;
+  const pdf=await pdfjsLib.getDocument({data:await file.arrayBuffer(),isEvalSupported:false}).promise;
   let text='';const images=[];
   for(let i=1;i<=Math.min(pdf.numPages,6);i++){
     const pg=await pdf.getPage(i);
@@ -719,11 +733,11 @@ Schema:
 "irr_grid":null oder ${IRR_GRID_DOC} Gleiche Rastergrösse wie "grid",
 "notes":["kurze deutsche Hinweise auf Unsicheres oder Angenommenes"]}
 Hinweise: GARDENA-myGarden-Pläne zeigen Regner, Ventilbox (V1 = 1 Ventil, V3 = 3 Ventile), «Eimerfüllzeit: N Sekunden» und «smart Sensor» (= Bodenfeuchtesensor, ctrl "smart").`;
-  const r=await aiJson(prompt,blobs,text);if(!r)return null;
-  const j=r.json;
+  const r=NATIVE?await NATIVE.ai('plan',blobs,text):await aiJson(prompt,blobs,text);if(!r)return null;
+  const j=r.json;if(r.id)j.ki=r.id;
   j.grid=parseGridObj(j.grid,ch=>CODE[ch.toUpperCase()]||'');
   j.irr_grid=parseGridObj(j.irr_grid,ch=>{const v=parseInt(ch);return v>=1?v:''});
-  if(!j.grid&&(r.hadImages||text.trim().length>40)){
+  if(!NATIVE&&!j.grid&&(r.hadImages||text.trim().length>40)){
     try{
       const r2=await aiJson('Erstelle aus dem Gartenplan bzw. der Beschreibung eine vereinfachte Zeichnung (Raster) der Gartenfläche von oben. Antworte NUR mit JSON: {"rows_data":["genau M Zeilen mit je genau N Zeichen"]}, N und M zwischen 10 und 20, Seitenverhältnis wie der Garten. Zeichen: "." leer/unbekannt, R Rasen, S empfindliche Rasenstelle, B Beet/Stauden, G Gemüse/Kräuter, H Sträucher/Hecke, T Baum, D trockenheitsliebend, X Haus/Weg/Terrasse.',blobs,text);
       if(r2)j.grid=parseGridObj(r2.json,ch=>CODE[ch.toUpperCase()]||'');
@@ -739,8 +753,8 @@ Schema:
 {"systems":[${SYS_SCHEMA}] – ALLE erkennbaren Bewässerungssysteme (mehrere nebeneinander sind möglich, z. B. Versenkregner für Rasen und Bäume, Tropfbewässerung für eine Hecke),
 "grid":null oder ${IRR_GRID_DOC} N und M zwischen 10 und 20, Seitenverhältnis wie der Garten.}
 Hinweise: GARDENA-myGarden-Pläne zeigen Regner, Ventilbox (V1 = 1 Ventil, V3 = 3 Ventile), «Eimerfüllzeit: N Sekunden» und «smart Sensor» (ctrl "smart").`;
-  const r=await aiJson(prompt,blobs,text);if(!r)return null;
-  const j=r.json;j.grid=parseGridObj(j.grid,ch=>{const v=parseInt(ch);return v>=1?v:''});
+  const r=NATIVE?await NATIVE.ai('irr',blobs,text,S.garden):await aiJson(prompt,blobs,text);if(!r)return null;
+  const j=r.json;if(r.id)j.ki=r.id;j.grid=parseGridObj(j.grid,ch=>{const v=parseInt(ch);return v>=1?v:''});
   return j;
 }
 
@@ -882,8 +896,8 @@ function demoState(){
 const $=id=>document.getElementById(id);
 const app=$('app'),sheetEl=$('sheet');
 let ui={name:'',theme:'auto'};
-try{ui={...ui,...JSON.parse(localStorage.getItem('gartenwasser.ui')||'{}')}}catch(e){}
-function saveUi(){try{localStorage.setItem('gartenwasser.ui',JSON.stringify(ui))}catch(e){}}
+try{ui={...ui,...JSON.parse(store.getItem('gartenwasser.ui')||'{}')}}catch(e){}
+function saveUi(){try{store.setItem('gartenwasser.ui',JSON.stringify(ui))}catch(e){}}
 let view='main',tab='heute',recheck=false,wiz=null,planMode='z',tool='lawn',itool='1',planImg='',tplOn=true,sheet=null,busy='',impText='',plantDraft=null,pendingImport=null;
 const ICONS={
   today:'<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M8 3v4M16 3v4"/><path d="M9 15l2 2 4-4"/>',
@@ -1017,7 +1031,7 @@ function hero(mode,big,small,ring){
   const r=ring?`<div class="prog-ring"><svg viewBox="0 0 50 50" aria-hidden="true"><circle cx="25" cy="25" r="22" fill="none" stroke="var(--line)" stroke-width="5"/><circle cx="25" cy="25" r="22" fill="none" stroke="var(--accent)" stroke-width="5" stroke-linecap="round" stroke-dasharray="${(138.2*ring[0]/ring[1]).toFixed(1)} 200" transform="rotate(-90 25 25)"${ring[0]?'':' opacity="0"'}/></svg>${ring[0]}/${ring[1]}</div>`:'';
   return `<section class="hero"><div class="art">${art(mode)}</div><div class="txt"><h2 class="big">${big}</h2><p class="small">${small}</p></div>${r}</section>`;
 }
-const privacyList=()=>`<ul><li>Deine Angaben werden nur in diesem Browser gespeichert. Löschst du die Browserdaten, sind sie weg.</li><li>Für den Wetterbericht schickt die App die Koordinaten deines Orts an Open-Meteo, für die Ortssuche den eingegebenen Namen.</li><li>${canAI()?'Pläne und Fotos werden nur nach deiner Zustimmung zur Auswertung an Claude übermittelt.':'Fotos bleiben auf deinem Gerät.'}</li><li>Beim Einlesen eines PDF lädt die App ein Leseprogramm von cdnjs.cloudflare.com.</li></ul>`;
+const privacyList=()=>`<ul><li>${NATIVE?'Deine Angaben werden nur auf diesem Gerät gespeichert, ausserdem in der Gerätesicherung, falls du sie eingeschaltet hast. Löschst du die App, sind sie auf dem Gerät weg.':'Deine Angaben werden nur in diesem Browser gespeichert. Löschst du die Browserdaten, sind sie weg.'}</li><li>Für den Wetterbericht schickt die App die Koordinaten deines Orts an Open-Meteo, für die Ortssuche den eingegebenen Namen.</li><li>${canAI()?'Pläne und Fotos werden nur nach deiner Zustimmung zur Auswertung an '+(NATIVE?'unseren Server und von dort an Claude (Anthropic, USA)':'Claude')+' übermittelt.':'Fotos bleiben auf deinem Gerät.'}</li>${NATIVE?'':'<li>Beim Einlesen eines PDF lädt die App ein Leseprogramm von cdnjs.cloudflare.com.</li>'}</ul>${NATIVE&&NATIVE.privacyUrl?`<p><a href="${NATIVE.privacyUrl}" target="_blank" rel="noopener">Ganze Datenschutzerklärung</a></p>`:''}`;
 const helpBtn=()=>btn('Hilfe','sheet','guide','help');
 const head=(h,p)=>`<header class="page-head"><div class="hrow"><h1>${h}</h1>${helpBtn()}</div><p>${p}</p></header>`;
 /* Kopf des Startbildschirms, in allen DAYEZO-Apps gleich: App-Name, Begrüssung, Datum, rechts die Hilfe */
@@ -1033,7 +1047,7 @@ function impBar(){
   if(I.defaults&&I.defaults.length)li.push('Angenommen: '+I.defaults.map(esc).join(', '));
   if(!I.zones&&!ready())li.push('Zonen waren nicht lesbar. Bitte wähle oder zeichne sie selbst.');
   (I.notes||[]).forEach(n=>li.push(esc(String(n))));
-  return note('warn',`<b>Aus «${esc(I.label)}» übernommen.</b> Bitte prüfe Zonen, Masse und Bewässerung.${li.length?'<ul>'+li.map(x=>'<li>'+x+'</li>').join('')+'</ul>':''}<div>${btn('Alles geprüft','impOk','','link')}</div>`);
+  return note('warn',`<b>Aus «${esc(I.label)}» übernommen.</b> ${I.ki?'Eine KI hat das Material ausgewertet und kann sich irren. ':''}Bitte prüfe Zonen, Masse und Bewässerung.${li.length?'<ul>'+li.map(x=>'<li>'+x+'</li>').join('')+'</ul>':''}<div>${btn('Alles geprüft','impOk','','link')}${I.ki?btn('Ergebnis melden','sheet','aiReport','link'):''}</div>`);
 }
 function vWelcome(){
   return `<div class="welcome"><div class="art">${art('go')}</div><div class="copy"><div class="mark">${MARK}DAYEZO</div><h1>Weder zu viel noch zu wenig giessen 🌱</h1><p>Jeden Morgen eine klare Ansage für jede Ecke deines Gartens. Das Wetter rechnet die App selbst ein.</p><div class="pills"><span>⏱️ Start in 2 Min.</span><span>🌦️ Wetter inklusive</span><span>💧 Wasser sparen</span></div></div>
@@ -1084,7 +1098,7 @@ function vCheck(){
   ${hero('sun','Zeit für den Tagescheck 👆',open?'Tippe an, was fehlt.':'Alles da, kurz bestätigen.',[ok,it.length])}${back}${place}${err}
   ${sec('Stimmt das heute?',open?open+' offen':'')}
   ${it.map(i=>card({e:i.e,tone:i.tone,title:i.t,line:i.line,act:'item',val:i.k,st:i.due?'due':'',check:'itemOk',checkLabel:i.t+(i.ok?': geprüft':': bestätigen')}).replace('class="card ','class="card '+(i.ok?'is-ok ':''))).join('')}
-  <div class="stack">${btn(fcBusy?'Wetter wird geholt …':open?`Noch ${open} ${open===1?'Angabe':'Angaben'}`:'Passt so, Empfehlung zeigen','run','','primary',open||fcBusy)}${recheck?btn('Zurück zur Empfehlung','recheckOff','','link'):''}</div></div>`;
+  <div class="stack">${btn(fcBusy?'Wetter wird geholt …':open?`Noch ${open} ${open===1?'Angabe':'Angaben'}`:'Passt so, Empfehlung zeigen','run','','primary',open||fcBusy)}${recheck?btn('Zurück zur Empfehlung','recheckOff','','link'):''}</div>${wxSource()}</div>`;
 }
 function resultMood(R){
   const w=R.T.inp.wx,go=R.zr.filter(z=>z.status==='go').length,rain=w.f24+w.f23<2?'kaum Regen':mm(Math.round((w.f24+w.f23)*10)/10)+' Regen in 3 Tagen',t=Math.round(w.tmax)+' °C · '+rain;
@@ -1119,7 +1133,7 @@ function vResult(R){
   <div class="stack">${btn('Tagescheck ändern','recheck')}</div>
   ${wk.length?sec('Dein Wochenplan')+wk.map(w=>card({e:'📅',tone:w.v==='passt'?'leaf':'sun',title:esc(w.s.name),line:w.v[0].toUpperCase()+w.v.slice(1),act:'sheet',val:'week:'+w.i})).join(''):''}
   ${refineCards()}
-  ${sec('Gut zu wissen')}${fold('Tipps für deine Zonen',tipsHTML(R.zr.map(z=>z.k),true))}${fold('So wurde gerechnet',`<p>Heute verdunsten schätzungsweise ${R.et0.toFixed(1).replace('.',',')} Liter pro m², je nach Monat, Temperatur und Sonne. Dazu kommen die Pflanzen je Zone, der Boden (${SOIL[S.garden.soil].n}) und der Regen, von dem etwa 80 % im Boden ankommen.</p><p>Das sind Richtwerte, keine Messungen. Im Zweifel gilt die Fingerprobe.</p>`)}</div>`;
+  ${sec('Gut zu wissen')}${fold('Tipps für deine Zonen',tipsHTML(R.zr.map(z=>z.k),true))}${fold('So wurde gerechnet',`<p>Heute verdunsten schätzungsweise ${R.et0.toFixed(1).replace('.',',')} Liter pro m², je nach Monat, Temperatur und Sonne. Dazu kommen die Pflanzen je Zone, der Boden (${SOIL[S.garden.soil].n}) und der Regen, von dem etwa 80 % im Boden ankommen.</p><p>Das sind Richtwerte, keine Messungen. Im Zweifel gilt die Fingerprobe.</p>`)}${wxSource()}</div>`;
 }
 function tipsHTML(ks,general){
   const li=a=>'<ul>'+a.map(t=>'<li>'+t+'</li>').join('')+'</ul>';
@@ -1164,14 +1178,16 @@ function vWeather(){
   }else h=hero('sun',fcBusy?'Wetter wird geholt … ⏳':L?'Kein Wetterbericht ☁️':'Wo ist dein Garten? 📍',fcBusy?'Einen Moment':L?'Der Wetterdienst antwortet gerade nicht.':'Mit deinem Ort kommt das Wetter von selbst.');
   return `<div class="page">${head('Wetter',L?esc(L.name):DEMO?'Beispielort':'Kein Ort gewählt')}${demoBar()}${h}
   <div class="stack">${DEMO?'':L?btn('Wetter aktualisieren','wxLoad','','secondary',fcBusy):btn('Ort wählen','sheet','place','primary')}${btn('Werte selbst eintragen','sheet','wx')}</div>
-  <p class="fine">Wetterdaten: <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo.com</a> (CC BY 4.0) · Vergleichen mit <a href="https://www.meteoschweiz.admin.ch" target="_blank" rel="noopener">MeteoSchweiz</a></p></div>`;
+  <p class="fine">Wetterdaten: <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo.com</a> (<a href="https://creativecommons.org/licenses/by/4.0/deed.de" target="_blank" rel="noopener">CC BY 4.0</a>), von der App zusammengefasst · Vergleichen mit <a href="https://www.meteoschweiz.admin.ch" target="_blank" rel="noopener">MeteoSchweiz</a><br>Ortssuche: Open-Meteo mit Daten von <a href="https://www.geonames.org/" target="_blank" rel="noopener">GeoNames</a> (CC BY 4.0)</p></div>`;
 }
+/* Open-Meteo verlangt den Hinweis überall, wo Wetterwerte stehen */
+const wxSource=()=>'<p class="fine">Wetterdaten: <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo.com</a></p>';
 function vMore(){
   const g=S.garden,r=(e,tone,title,line,val,act='sheet')=>card({e,tone,title,line,act,val});
   return `<div class="page">${head('Mehr','DAYEZO Garten')}${demoBar()}
   ${sec('Dein Garten')}${r('📍','sky','Ort',g.loc?esc(g.loc.name):'Noch nicht gewählt','place')}${r('🪱','sand','Boden und Sonne',SOIL[g.soil].n[0].toUpperCase()+SOIL[g.soil].n.slice(1)+' · '+SUN[g.sun],'ground')}${r('📐','gray','Masse für den Plan',`${g.w} × ${g.l} m`,'size')}
-  ${sec('App')}${r('👋','sun','Dein Name',ui.name?esc(ui.name):'Für die Begrüssung','name')}${DEMO?'':r('🏡','leaf','Beispielgarten','Vier Tage zum Ausprobieren','','demo')}
-  ${sec('Hilfe')}${r('📖','lilac','Hilfe','Kurze Anleitung','guide')}${r('🎬','rose','Erklärvideo','4 Minuten · zeigt noch das bisherige Design','video')}${r('🔒','mint','Datenschutz','Was gespeichert und übertragen wird','privacy')}
+  ${sec('App')}${r('👋','sun','Dein Name',ui.name?esc(ui.name):'Für die Begrüssung','name')}${NATIVE&&!DEMO?r('⏰','peach','Erinnerung',ui.remind?'Täglich um '+ui.remind+' Uhr':'Ausgeschaltet','remind')+(NATIVE.aiReady?r('✨','lilac','KI-Auswertung',ui.ki?'Erlaubt':'Fragt beim ersten Mal nach','ai'):''):''}${DEMO?'':r('🏡','leaf','Beispielgarten','Vier Tage zum Ausprobieren','','demo')}
+  ${sec('Hilfe')}${r('📖','lilac','Hilfe','Kurze Anleitung','guide')}${NATIVE?'':r('🎬','rose','Erklärvideo','4 Minuten · zeigt noch das bisherige Design','video')}${r('🔒','mint','Datenschutz','Was gespeichert und übertragen wird','privacy')}
   ${DEMO?'':sec('Deine Angaben')+r('💾','sea','Angaben sichern','Als Datei oder Text','export')+r('📄','gray','Garten einlesen','Gesicherte Angaben oder Plan','import')+r('🗑️','rose','Neu beginnen','Alle Angaben löschen','reset')}
   <p class="fine">Richtwerte, keine Messungen. Die App schaltet keine Bewässerung ein oder aus.<br>Version 19</p>
   ${sec('Darstellung')}${seg('theme',[['light','☀️ Hell'],['dark','🌙 Dunkel'],['auto','Wie das Gerät']],ui.theme)}</div>`;
@@ -1275,7 +1291,7 @@ function render(top){
 }
 function openSheet(name,arg=''){sheet={name,arg};drawSheet();if(!sheet)return;if(!sheetEl.open)sheetEl.showModal();sheetEl.querySelector('.sheet-body').scrollTop=0}
 function closeSheet(){if(sheetEl.open)sheetEl.close();sheetGone()}
-function sheetGone(){sheet=null;sheetEl.innerHTML='';locList=null;locMsg='';locQ=''}
+function sheetGone(){if(aiAnswer&&sheet&&sheet.name==='aiAsk'){sheet=null;aiAnswer(false);return}sheet=null;sheetEl.innerHTML='';locList=null;locMsg='';locQ=''}
 function drawSheet(){
   const r=SHEETS[sheet.name](sheet.arg);if(!r){closeSheet();return}
   const b=sheetEl.querySelector('.sheet-body'),y=b?b.scrollTop:0;
@@ -1290,14 +1306,16 @@ const refresh=()=>{render();if(sheet)drawSheet()};
 const pickRow=(on,act,val,e,t,s)=>`<button type="button" class="pick ${on?'on':''}" aria-pressed="${!!on}" data-action="${act}" data-value="${esc(val)}"><span class="e" aria-hidden="true">${e}</span><span>${t}${s?`<small>${s}</small>`:''}</span></button>`;
 const BUCKET='<ol><li>Stelle einen 10-Liter-Eimer unter den Hahn, an dem diese Bewässerung hängt.</li><li>Drehe ganz auf und stoppe die Sekunden, bis der Eimer voll ist.</li><li>Trage die Sekunden und die bewässerte Fläche hier ein.</li></ol><p>Ohne diese Angaben rechnet die App mit einem Schätzwert.</p>';
 const CANS='<ol><li>Verteile 4 bis 6 gleiche Gefässe mit geradem Rand auf der Fläche.</li><li>Lass den Regner genau 15 Minuten laufen.</li><li>Miss mit dem Lineal die Wasserhöhe in Millimetern und nimm den Durchschnitt.</li><li>Rechne mal 4 und trage die Zahl bei «Wasserleistung» ein. Beispiel: 3 mm ergeben 12.</li></ol><p>Steht das Wasser sehr unterschiedlich hoch, verteilt der Regner ungleichmässig.</p>';
-const canAI=()=>!!(window.claude&&window.claude.use);
+const hasClaude=()=>!!(window.claude&&window.claude.use);
+const canAI=()=>NATIVE?NATIVE.aiReady:hasClaude();
 const COMMON=[['Rosen','🌸'],['Lavendel','🌸'],['Hortensie','🌸'],['Tomaten','🥕'],['Salat','🥕'],['Zucchetti','🥕'],['Basilikum','🌱'],['Rosmarin','🌱'],['Thuja','🌿'],['Kirschlorbeer','🌿'],['Buchs','🌿'],['Apfelbaum','🌳'],['Kirschbaum','🌳'],['Oleander','🪴']];
 const KINDS=[['🌳','Baum'],['🌿','Strauch / Hecke'],['🌸','Staude / Blume'],['🥕','Gemüse'],['🌱','Kräuter'],['🪴','Kübelpflanze']];
 let zpicks={};
+const camRow=k=>NATIVE?pickRow(false,'camera',k,'📷','Jetzt fotografieren','Plan oder Skizze'):'';
 const SHEETS={
   add:()=>['Was möchtest du ergänzen?',pickRow(false,'sheet','addZone','🌼','Zone','Rasen, Beet, Hecke …')+pickRow(false,'sheet','addSys','💦','Bewässerung','Regner, Tropfschlauch …')+pickRow(false,'sheet','addPlant','🌸','Pflanze','Neues braucht öfter Wasser')],
-  addZone:()=>['Zone hinzufügen',pickRow(false,'pickFile','plan','📸','Plan fotografieren oder laden',canAI()?'Zonen werden vorgeschlagen':'Zum Nachzeichnen auf dem Bild')+pickRow(false,'zonesList','','📋','Aus Liste wählen','Rasen, Beet, Hecke, Bäume …')+pickRow(false,'plan','z','✏️','Selbst zeichnen','Mit dem Finger auf dem Raster')+busyHTML()],
-  addSys:()=>['Bewässerung hinzufügen',pickRow(false,'pickFile','irr','📸','Plan fotografieren oder laden',canAI()?'Bewässerungen werden vorgeschlagen':'Zum Nachzeichnen auf dem Bild')+pickRow(false,'sheet','sysNew','📋','Aus Liste wählen','Versenkregner, Tropfschlauch …')+(activeSystems().length?pickRow(false,'plan','i','✏️','Selbst einzeichnen','Welche Bewässerung giesst welche Fläche?'):'')+busyHTML()],
+  addZone:()=>['Zone hinzufügen',camRow('plan')+pickRow(false,'pickFile','plan',NATIVE?'🖼️':'📸',NATIVE?'Bild oder PDF wählen':'Plan fotografieren oder laden',canAI()?'Zonen werden vorgeschlagen':'Zum Nachzeichnen auf dem Bild')+pickRow(false,'zonesList','','📋','Aus Liste wählen','Rasen, Beet, Hecke, Bäume …')+pickRow(false,'plan','z','✏️','Selbst zeichnen','Mit dem Finger auf dem Raster')+busyHTML()],
+  addSys:()=>['Bewässerung hinzufügen',camRow('irr')+pickRow(false,'pickFile','irr',NATIVE?'🖼️':'📸',NATIVE?'Bild oder PDF wählen':'Plan fotografieren oder laden',canAI()?'Bewässerungen werden vorgeschlagen':'Zum Nachzeichnen auf dem Bild')+pickRow(false,'sheet','sysNew','📋','Aus Liste wählen','Versenkregner, Tropfschlauch …')+(activeSystems().length?pickRow(false,'plan','i','✏️','Selbst einzeichnen','Welche Bewässerung giesst welche Fläche?'):'')+busyHTML()],
   addPlant:()=>['Pflanze hinzufügen','<p class="hint">Häufige Pflanzen</p><div class="chips" style="margin:8px 0 14px">'+COMMON.map(([n,k],i)=>chip(false,'plantPick',i,k+' '+n)).join('')+'</div>'+pickRow(false,'plantPick','own','✏️','Selbst eingeben','Name, Art und Zone')+pickRow(false,'plantOnPlan','','🗺️','Im Plan setzen','Tippe auf das passende Feld')],
   zonesList:()=>['Was kommt dazu?',zonePicker(zpicks,'zPick')+`<div class="stack">${btn('Hinzufügen','zAdd','','primary',!Object.keys(zpicks).length)}</div>`],
   zone(k){
@@ -1351,16 +1369,20 @@ const SHEETS={
   },
   name:()=>['Wie heisst du?',`${inp('nameIn',ui.name,'type="text" maxlength="30" aria-label="Dein Name" autocomplete="given-name"')}<p class="hint" style="margin-top:8px">Nur für die Begrüssung, bleibt auf diesem Gerät.</p><div class="stack">${btn('Speichern','nameSet','','primary')}</div>`],
   export:()=>['Angaben sichern',`<p class="hint">Deine Angaben liegen nur auf diesem Gerät. Mit der Datei kannst du sie später oder auf einem anderen Gerät unter «Garten einlesen» wiederherstellen.</p><div class="stack">${btn('Als Datei sichern','expFile','','primary')}${btn('Text kopieren','expCopy')}</div><p class="hint" id="expMsg" role="status" style="margin:12px 0"></p>${fold('Text anzeigen',`<textarea id="expTxt" readonly aria-label="Gesicherte Angaben">${esc(profileJson())}</textarea>`)}`],
-  import:()=>['Garten einlesen',pickRow(false,'pickFile','plan','📄','Datei oder Foto wählen','Gesicherte Angaben, Bild, PDF oder Text')+`<h3>Oder Text einfügen</h3><textarea id="impTxt" aria-label="Text einfügen" placeholder="Gesicherte Angaben oder Beschreibung deines Gartens">${esc(impText)}</textarea><div class="stack">${btn('Text einlesen','impText','','primary')}</div>`+(canAI()?'<p class="hint" style="margin-top:10px">Bilder und PDFs werden zur Auswertung an Claude übermittelt. Du wirst vorher gefragt.</p>':'<p class="hint" style="margin-top:10px">Ein Foto dient als Vorlage zum Nachzeichnen. Es verlässt dein Gerät nicht.</p>')+busyHTML()],
+  import:()=>['Garten einlesen',pickRow(false,'pickFile','plan','📄','Datei oder Foto wählen','Gesicherte Angaben, Bild, PDF oder Text')+`<h3>Oder Text einfügen</h3><textarea id="impTxt" aria-label="Text einfügen" placeholder="Gesicherte Angaben oder Beschreibung deines Gartens">${esc(impText)}</textarea><div class="stack">${btn('Text einlesen','impText','','primary')}</div>`+(canAI()?'<p class="hint" style="margin-top:10px">Bilder und PDFs werden zur Auswertung an Claude übermittelt. Du wirst '+(NATIVE?'beim ersten Mal':'vorher')+' gefragt.</p>':'<p class="hint" style="margin-top:10px">Ein Foto dient als Vorlage zum Nachzeichnen. Es verlässt dein Gerät nicht.</p>')+busyHTML()],
   replace:()=>pendingImport?['Bisherigen Garten ersetzen?',`<p>Beim Einlesen von «${esc(pendingImport.label)}» werden deine jetzigen Zonen, Pflanzen und Bewässerungen überschrieben.</p><div class="stack">${btn('Ersetzen','impReplace','','primary')}${btn('Zuerst sichern','sheet','export')}${btn('Abbrechen','closeSheet','','link')}</div>`]:null,
   reset:()=>['Wirklich neu beginnen?',`<p>Alle Angaben zu deinem Garten werden auf diesem Gerät gelöscht. Das lässt sich nicht rückgängig machen.</p><div class="stack">${btn('Alles löschen','resetDo','','primary')}${btn('Zuerst sichern','sheet','export')}${btn('Abbrechen','closeSheet','','link')}</div>`],
   guide:()=>['Hilfe',`<div class="help-sheet"><div class="alert"><h3>Richtwerte, keine Messungen</h3><p>Passt die Empfehlung nicht zu deinem Eindruck, vertraue der Fingerprobe. Die App schaltet keine Bewässerung ein oder aus.</p></div><p style="margin:0 4px 12px">Die App sagt dir jeden Tag, ob dein Garten Wasser braucht und wie viel. Eingerichtet ist sie in etwa 2 Minuten.</p>
   ${fold('1. Einrichten','<p>Ort wählen, antippen, was bei dir wächst, und angeben, wie du giesst. Mehr braucht es für die erste Empfehlung nicht.</p>')}${fold('2. Tagescheck','<p>Regen und Temperatur holt die App selbst. Du prüfst mit dem Finger, wie feucht die Erde etwa 5 cm tief ist, und bestätigst mit dem Kreis rechts. Beim nächsten Mal sind deine letzten Angaben schon da.</p>')}${fold('3. Giessen und abhaken','<p>Unter «Heute» steht, wie lange jede Bewässerung laufen soll und wo du von Hand giesst. Jede läuft nur einmal, auch wenn sie mehrere Zonen versorgt. Tippe eine Karte an, um Menge und Gründe zu sehen.</p>')}${fold('Genauer werden','<p>Unter «Zonen» kannst du deinen Garten zeichnen, Bewässerungen erfassen und mit dem Eimertest messen, wie viel Wasser herauskommt. Eine Stelle im Rasen, die schneller leidet, malst du als «empfindliche Stelle».</p>')}${fold('Datenschutz',privacyList())}</div>`],
   video:()=>['Erklärvideo','<video controls playsinline preload="metadata" src="erklaervideo.mp4"></video><p class="hint">Das Video zeigt noch das bisherige Design. Die Berechnung und der Ablauf im Alltag sind gleich geblieben.</p>'],
-  privacy:()=>['Datenschutz',privacyList()]
+  privacy:()=>['Datenschutz',privacyList()],
+  aiAsk:()=>['Mit KI auswerten?',`<p>Die App kann Zonen, Pflanzen und Bewässerung aus deinem Material vorschlagen. Dafür wird übermittelt:</p><ul><li>dein Bild, PDF oder Text und die Masse deines Gartens</li><li>eine zufällige Gerätenummer, um die Anzahl Auswertungen zu begrenzen</li></ul><p>Empfänger sind unser Server (Cloudflare) und die KI Claude von Anthropic in den USA. Unser Server speichert dein Material nicht. Anthropic bewahrt es in der Regel bis zu 30 Tage auf.</p><p>Nimm bitte keine Bilder mit Personen. Ohne Zustimmung zeichnest du den Garten auf dem Bild nach.</p><div class="stack">${btn('Zustimmen und auswerten','aiYes','','primary')}${btn('Ohne KI weiter','aiNo')}</div><p class="hint" style="margin-top:10px">Du kannst das unter «Mehr» jederzeit ändern.</p>`],
+  ai:()=>['KI-Auswertung',`<p>${ui.ki?'Du hast der Übermittlung am '+new Date(ui.ki+'T12:00').toLocaleDateString('de-CH')+' zugestimmt.':'Die App fragt dich, bevor sie zum ersten Mal etwas übermittelt.'} Pro Gerät sind ${NATIVE.aiLimit} Auswertungen im Monat möglich.</p><div class="stack">${ui.ki?btn('Zustimmung zurückziehen','aiOff'):''}${ui.kiId?btn('Letztes Ergebnis melden','sheet','aiReport'):''}</div>`],
+  aiReport:()=>['Ergebnis melden','<p class="hint">Was war falsch oder unpassend? Deine Meldung geht an die Entwickler der App, ohne dein Bild.</p><textarea id="repTxt" maxlength="1000" aria-label="Deine Meldung"></textarea><p class="err" id="repErr" role="alert"></p>'+`<div class="stack">${btn('Senden','aiReport','','primary')}</div>`],
+  remind:()=>['Tägliche Erinnerung','<p class="hint">Die App erinnert dich an den Tagescheck. Die Meldung kann einige Minuten später kommen.</p>'+[['','🔕','Aus'],['06:00','🌅','06:00 Uhr'],['07:00','☀️','07:00 Uhr'],['08:00','☕','08:00 Uhr'],['18:00','🌇','18:00 Uhr'],['20:00','🌙','20:00 Uhr']].map(([v,e,t])=>pickRow((ui.remind||'')===v,'remind',v,e,t)).join('')]
 };
 function busyHTML(){return `<div role="status">${busy?`<p class="note">${esc(busy)}</p>`:''}</div>`}
-function setBusy(t){busy=t;if(sheet)drawSheet()}
+function setBusy(t){if(busy===t)return;busy=t;if(sheet)drawSheet()}
 
 /* Einlesen */
 let fileFor='plan';
@@ -1379,18 +1401,26 @@ async function readFile(f,kind){
   }finally{setBusy('')}
 }
 async function useMaterial(mat,label,kind){
-  const img=mat.blobs.length?await blobToURL(mat.blobs[0]):'';let n=null;
-  if(canAI()){setBusy('Wird ausgewertet … Das kann bis zu einer Minute dauern.');try{n=await(kind==='irr'?aiIrr:aiExtract)(mat.blobs,mat.text)}catch(e){n=null}}
+  const img=mat.blobs.length?await blobToURL(mat.blobs[0]):'';let n=null,why='';
+  if(canAI()&&(!NATIVE||await askAi())){setBusy('Wird ausgewertet … Das kann bis zu einer Minute dauern.');try{n=await(kind==='irr'?aiIrr:aiExtract)(mat.blobs,mat.text)}catch(e){n=null;why=e.info?e.info+' ':''}
+    if(NATIVE){if(n&&n.ki){ui.kiId=n.ki;saveUi()}if(why)setBusy('')}}
   if(kind==='irr'){
     if(!n||!Array.isArray(n.systems)||!n.systems.length){const l=sysFromLegacy(parseText(mat.text).irr);n=l?{systems:[l],grid:null}:null}
     if(n){const c=applyIrr(n);if(img)planImg=img;closeSheet();tab='zonen';view='main';render(true);toast(c?c+(c===1?' Bewässerung':' Bewässerungen')+' hinzugefügt. Bitte prüfen.':'Es sind höchstens 9 Bewässerungen möglich.');return}
-    if(img){planImg=img;tplOn=true;openPlan(activeSystems().length?'i':'z');toast('Zeichne die Bewässerung auf deinem Bild nach.')}else toast('Darin war keine Bewässerung zu erkennen.');
+    if(img){planImg=img;tplOn=true;openPlan(activeSystems().length?'i':'z');toast(why+'Zeichne die Bewässerung auf deinem Bild nach.')}else toast(why||'Darin war keine Bewässerung zu erkennen.');
     return;
   }
   if(!n&&mat.text.trim()){const t=parseText(mat.text);if(t.garden.w||t.irr.type||t.garden.soil)n=t}
   if(n)offerImport(n,label,img);
-  else if(img){planImg=img;tplOn=true;S.started=true;save();openPlan('z');if(!sheet)toast('Zeichne deinen Garten auf dem Bild nach.')}
-  else toast('Darin war kein Garten zu erkennen.');
+  else if(img){planImg=img;tplOn=true;S.started=true;save();openPlan('z');if(why||!sheet)toast(why+'Zeichne deinen Garten auf dem Bild nach.')}
+  else toast(why||'Darin war kein Garten zu erkennen.');
+}
+/* Zustimmung vor der ersten Übermittlung (nur Store-App; bei Claude fragt Claude selbst) */
+let aiAnswer=null;
+function askAi(){
+  if(ui.ki)return Promise.resolve(true);
+  const back=sheet&&{...sheet};setBusy('');
+  return new Promise(res=>{aiAnswer=ok=>{aiAnswer=null;if(ok){ui.ki=todayStr();saveUi()}if(back)openSheet(back.name,back.arg);else closeSheet();res(ok)};openSheet('aiAsk')});
 }
 function offerImport(n,label,img){
   pendingImport={n,label,img};
@@ -1398,7 +1428,7 @@ function offerImport(n,label,img){
 }
 function doImport(){
   const {n,label,img}=pendingImport;pendingImport=null;if(DEMO)endDemo();
-  const own=!!n.own;applyImport(n,label);if(own){S.imp=null;S.sized=true;S.done=ready()}
+  const own=!!n.own;applyImport(n,label);if(n.ki)S.imp.ki=n.ki;if(own){S.imp=null;S.sized=true;S.done=ready()}
   planImg=img||'';UNDO.length=0;fc=null;view='main';tab=ready()?'zonen':'heute';recheck=false;save();closeSheet();render(true);loadWx();
   if(own)toast('Dein Garten ist wieder da.');
 }
@@ -1539,17 +1569,30 @@ const actions={
   nameSet(){ui.name=$('nameIn').value.trim();saveUi();closeSheet();render()},
   theme(v){ui.theme=v;saveUi();applyTheme();refresh()},
   pickFile(v){if(DEMO){toast('Beende zuerst das Beispiel.');return}fileFor=v;$('fileIn').click()},
+  camera(v){if(DEMO){toast('Beende zuerst das Beispiel.');return}fileFor=v;const i=$('fileIn'),a=i.accept;i.accept='image/*';i.setAttribute('capture','environment');i.click();setTimeout(()=>{i.accept=a;i.removeAttribute('capture')},500)},
+  aiYes(){if(aiAnswer)aiAnswer(true)},aiNo(){if(aiAnswer)aiAnswer(false)},
+  aiOff(){delete ui.ki;saveUi();refresh();toast('Zustimmung zurückgezogen.')},
+  async aiReport(_,b){
+    const t=$('repTxt').value.trim();if(!t){$('repErr').textContent='Beschreibe bitte kurz, was nicht stimmt.';return}
+    b.disabled=true;try{await NATIVE.report(ui.kiId||'',t);closeSheet();toast('Danke, deine Meldung ist angekommen.')}catch(e){b.disabled=false;$('repErr').textContent=e.info||'Senden hat nicht geklappt. Versuche es später noch einmal.'}
+  },
+  async remind(v){
+    let ok=false;try{ok=await NATIVE.remind(v)}catch(e){}
+    if(ok){if(v)ui.remind=v;else delete ui.remind;saveUi();refresh();toast(v?'Erinnerung täglich um '+v+' Uhr.':'Erinnerung ausgeschaltet.')}
+    else toast('Erlaube Mitteilungen für diese App in den Einstellungen deines Geräts.');
+  },
   async impText(){
     const t=$('impTxt').value.trim();impText=t;if(!t||busy)return;if(DEMO){toast('Beende zuerst das Beispiel.');return}
     if(t.startsWith('{')){let p=null;try{p=fromProfile(JSON.parse(t))}catch(e){}if(p){impText='';offerImport(p,'eingefügte Angaben','')}else toast('Der Text ist unvollständig oder nicht von dieser App.');return}
     setBusy('Wird gelesen …');try{await useMaterial({text:t,blobs:[]},'eingefügter Text','plan')}finally{setBusy('')}
   },
   impReplace(){if(pendingImport)doImport()},
-  resetDo(){S=freshState();normalizeState();fc=null;planImg='';UNDO.length=0;try{localStorage.removeItem('gartenwasser')}catch(e){}closeSheet();view='main';tab='heute';recheck=false;render(true)},
+  resetDo(){S=freshState();normalizeState();fc=null;planImg='';UNDO.length=0;try{['','.bak','.vorupdate','.defekt'].forEach(k=>store.removeItem(KEY+k))}catch(e){}closeSheet();view='main';tab='heute';recheck=false;render(true)},
   async expFile(){
     const txt=profileJson(),name='gartenbewaesserung-angaben.json',blob=new Blob([txt],{type:'application/json'});
     try{
-      if(canAI()){const d=await claude.use('downloads');try{await d.save({filename:name,data:blob})}catch(e){await d.save({filename:name,data:txt})}}
+      if(NATIVE){if(!await NATIVE.saveFile(name,txt)){$('expMsg').textContent='Nicht gesichert. Wähle beim Teilen einen Ort für die Datei.';return}}
+      else if(hasClaude()){const d=await claude.use('downloads');try{await d.save({filename:name,data:blob})}catch(e){await d.save({filename:name,data:txt})}}
       else{const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),5000)}
       $('expMsg').textContent='Die Datei «'+name+'» ist gesichert.';
     }catch(e){$('expMsg').textContent='Als Datei geht es hier nicht. Kopiere bitte den Text.'}
@@ -1579,6 +1622,7 @@ document.addEventListener('keydown',e=>{
 const darkMq=matchMedia('(prefers-color-scheme: dark)');
 function applyTheme(){
   const dark=ui.theme==='dark'||(ui.theme==='auto'&&darkMq.matches);document.documentElement.dataset.theme=dark?'dark':'light';
+  if(NATIVE)NATIVE.theme(dark);
   document.querySelector('meta[name="theme-color"]')?.setAttribute('content',dark?'#121315':'#F7F8FA');
 }
 darkMq.addEventListener('change',applyTheme);
@@ -1591,7 +1635,19 @@ let shownDay=todayStr();
 document.addEventListener('visibilitychange',()=>{if(document.hidden||DEMO||shownDay===todayStr())return;shownDay=todayStr();recheck=false;if(view==='main'&&!sheet)render(true);loadWx()});
 S.irr=S.irr||null;normalizeState();applyTheme();
 if(!DEMO&&ready()&&!S.imp)S.started=true;
+if(NATIVE){
+  NATIVE.onSaveError=saveFailed;
+  // Zurück-Taste von Android: true = in der App erledigt
+  NATIVE.back=()=>{
+    if(sheet){closeSheet();return true}
+    if(view==='wiz'){actions.wizBack();return true}
+    if(view==='plan'){actions.planDone();return true}
+    if(view==='main'&&tab!=='heute'){tab='heute';render(true);return true}
+    return false;
+  };
+}
 render();if(ready())loadWx();
+if(restored)toast(restored==='bak'?'Deine Angaben waren beschädigt. Der letzte gute Stand ist wiederhergestellt.':'Deine Angaben waren nicht lesbar. Du kannst eine gesicherte Datei einlesen.');
 </script>
 </body>
 </html>
