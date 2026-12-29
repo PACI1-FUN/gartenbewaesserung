@@ -1096,7 +1096,7 @@ function checkDraft(){
     const again=c.age>=3||(S.last&&S.last.watered&&c.age>0);
     c.m[k]=has?{f:o[0]||'',s:o[1]==null?'':o[1],ok:!!(S.today&&S.today.date===c.date),again}:{f:'',s:'',ok:false,again:false};
   }});
-  if(fcFresh())[['r24','past24'],['r27','past27']].forEach(([k,p])=>{if((!c[k]||!c[k].ok)&&fc.f[p]!=null)c[k]={v:fc.f[p],ok:true,wx:true}});
+  if(fcFresh())[['r24','past24'],['r27','past27']].forEach(([k,p])=>{if((!c[k]||(!c[k].ok&&!c[k].wx&&!c[k].user))&&fc.f[p]!=null)c[k]={v:fc.f[p],ok:true,wx:true}});
   return c;
 }
 function fillRain(){if(ready()){checkDraft();save()}}
@@ -1104,11 +1104,11 @@ const soilHas=m=>!!m&&(m.f!==''||m.s!=='');
 const soilText=m=>m.s!==''?'Messgerät '+m.s+' %':FT(m.f)[0];
 function checkItems(){
   const c=checkDraft(),o=[];
-  const rain=(k,t)=>{const r=c[k];o.push({k,e:'🌧️',tone:'sky',t:r?t+': '+mm(r.v):t,has:!!r,ok:r&&r.ok,due:!r&&!fcBusy,line:r?(r.wx?'Vom Wetterdienst':r.ok?'Deine Angabe':'Stimmt das noch? Bestätigen'):fcBusy?'Wetter wird geholt …':'Antippen und schätzen'})};
+  const rain=(k,t)=>{const r=c[k];o.push({k,e:'🌧️',tone:'sky',t:r?t+': '+mm(r.v):t,has:!!r,ok:r&&r.ok,due:!r&&!fcBusy,line:r?(r.ok?(r.wx?'Vom Wetterdienst':'Deine Angabe')+' · zum Ändern antippen':(r.wx?'Vom Wetterdienst · ':'')+'Stimmt das noch? Bestätigen oder ändern'):fcBusy?'Wetter wird geholt …':'Antippen und schätzen'})};
   rain('r24','Regen 24 Std.');rain('r27','6 Tage davor');
   watered().forEach(k=>{const m=c.m[k],has=soilHas(m),due=!has||(m.again&&!m.ok);
-    o.push({k:'m:'+k,e:ZONE_EMOJI[k][0],tone:ZONE_EMOJI[k][1],t:ZONES[k].n+(has?': '+soilText(m).toLowerCase().replace('messgerät','Messgerät'):''),has,ok:m.ok,due,line:!has?'Wie fühlt sich die Erde an?':m.ok?'Geprüft':m.again?'Fingerprobe bitte neu machen':'Wie letztes Mal · bestätigen'})});
-  const l=c.lastirr;o.push({k:'last',e:'🕐',tone:'lilac',t:'Zuletzt gegossen',has:!!l,ok:l&&l.ok,due:!l,line:l?LASTIRR[l.v]+(l.ok?'':' · bestätigen'):'Wann war das?'});
+    o.push({k:'m:'+k,e:ZONE_EMOJI[k][0],tone:ZONE_EMOJI[k][1],t:ZONES[k].n+(has?': '+soilText(m).toLowerCase().replace('messgerät','Messgerät'):''),has,ok:m.ok,due,line:!has?'Wie fühlt sich die Erde an?':m.ok?'Geprüft · zum Ändern antippen':m.again?'Fingerprobe bitte neu machen':'Wie letztes Mal · bestätigen oder ändern'})});
+  const l=c.lastirr;o.push({k:'last',e:'🕐',tone:'lilac',t:'Zuletzt gegossen',has:!!l,ok:l&&l.ok,due:!l,line:l?LASTIRR[l.v]+(l.ok?' · zum Ändern antippen':' · bestätigen oder ändern'):'Wann war das?'});
   return o;
 }
 function checkInput(wx){
@@ -1229,7 +1229,7 @@ function refineCards(){
   if(DEMO)return '';const o=[];
   if(S.hasIrr==null)o.push({e:'💦',tone:'mint',title:'Bewässerung angeben',line:'Dann rechnet die App in Minuten',act:'sheet',val:'sysNew'});
   const s=activeSystems().findIndex(s=>s.type!=='manual'&&!s.rate&&!(s.bucket&&s.covered));
-  if(s>=0)o.push({e:'🪣',tone:'sun',title:'Eimertest machen',line:'2 Minuten für genaue Laufzeiten',act:'sheet',val:'sys:'+s});
+  if(s>=0)o.push({e:'🪣',tone:'sun',title:'Eimertest machen',line:'2 Minuten für genaue Laufzeiten',act:'sheet',val:'bucket:'+s});
   if(!S.soilSet&&S.garden.soil==='loam'&&!S.cells.some(Boolean))o.push({e:'🪱',tone:'sand',title:'Boden und Sonne prüfen',line:'Angenommen: '+SOIL[S.garden.soil].n+', gemischt',act:'sheet',val:'ground'});
   return o.length?sec('Genauer machen')+o.slice(0,2).map(card).join(''):'';
 }
@@ -1303,7 +1303,7 @@ function vMore(){
   ${sec('App')}${r('👋','sun','Dein Name',ui.name?esc(ui.name):'Für die Begrüssung','name')}${r('🌐','lilac',DZ.t('lang'),DZ.name,'lang','dz')}${DEMO?'':r('🏡','leaf','Beispielgarten','Vier Tage zum Ausprobieren','','demo')}
   ${sec('Hilfe')}${r('📖','lilac','Hilfe','Kurze Anleitung','guide')}${r('🎬','rose','Erklärvideo','4 Minuten · zeigt noch das bisherige Design','video')}${r('🔒','mint','Datenschutz','Was gespeichert und übertragen wird','privacy')}
   ${DEMO?'':sec('Deine Angaben')+r('💾','sea','Angaben sichern','Als Datei oder Text','export')+r('📄','gray','Garten einlesen','Gesicherte Angaben oder Plan','import')+r('🗑️','rose','Neu beginnen','Alle Angaben löschen','reset')}
-  <p class="fine">Richtwerte, keine Messungen. Die App schaltet keine Bewässerung ein oder aus.<br>Version 19</p>
+  <p class="fine">Richtwerte, keine Messungen. Die App schaltet keine Bewässerung ein oder aus.<br>Version 20</p>
   ${sec('Darstellung')}${seg('theme',[['light','☀️ Hell'],['dark','🌙 Dunkel'],['auto','Wie das Gerät']],ui.theme)}<div style="margin-top:22px">${r(DZ.mark(34),'gray','DAYEZO',DZ.t('claim'),'dayezo','dz')}</div></div>`;
 }
 const SUN={'1.15':'überwiegend sonnig','1':'gemischt','0.8':'überwiegend schattig'};
@@ -1418,8 +1418,8 @@ const refresh=()=>{render();if(sheet)drawSheet()};
 
 /* Sheets */
 const pickRow=(on,act,val,e,t,s)=>`<button type="button" class="pick ${on?'on':''}" aria-pressed="${!!on}" data-action="${act}" data-value="${esc(val)}"><span class="e" aria-hidden="true">${e}</span><span>${t}${s?`<small>${s}</small>`:''}</span></button>`;
-const BUCKET='<ol><li>Stelle einen 10-Liter-Eimer unter den Hahn, an dem diese Bewässerung hängt.</li><li>Drehe ganz auf und stoppe die Sekunden, bis der Eimer voll ist.</li><li>Trage die Sekunden und die bewässerte Fläche hier ein.</li></ol><p>Ohne diese Angaben rechnet die App mit einem Schätzwert.</p>';
-const CANS='<ol><li>Verteile 4 bis 6 gleiche Gefässe mit geradem Rand auf der Fläche.</li><li>Lass den Regner genau 15 Minuten laufen.</li><li>Miss mit dem Lineal die Wasserhöhe in Millimetern und nimm den Durchschnitt.</li><li>Rechne mal 4 und trage die Zahl bei «Wasserleistung» ein. Beispiel: 3 mm ergeben 12.</li></ol><p>Steht das Wasser sehr unterschiedlich hoch, verteilt der Regner ungleichmässig.</p>';
+const BUCKET='<ol><li>Stelle einen 10-Liter-Eimer unter den Hahn, an dem diese Bewässerung hängt.</li><li>Drehe ganz auf und stoppe die Sekunden, bis der Eimer voll ist.</li><li>Trage die Sekunden und die bewässerte Fläche unten ein.</li></ol><p>Ohne diese Angaben rechnet die App mit einem Schätzwert.</p>';
+const CANS='<ol><li>Verteile 4 bis 6 gleiche Gefässe mit geradem Rand auf der Fläche.</li><li>Lass den Regner genau 15 Minuten laufen.</li><li>Miss mit dem Lineal die Wasserhöhe in Millimetern und nimm den Durchschnitt.</li><li>Rechne mal 4 und trage die Zahl bei «Wasserleistung (mm pro Stunde)» ein. Beispiel: 3 mm ergeben 12.</li></ol><p>Steht das Wasser sehr unterschiedlich hoch, verteilt der Regner ungleichmässig.</p>';
 const canAI=()=>!!(window.claude&&window.claude.use);
 const COMMON=[['Rosen','🌸'],['Lavendel','🌸'],['Hortensie','🌸'],['Tomaten','🥕'],['Salat','🥕'],['Zucchetti','🥕'],['Basilikum','🌱'],['Rosmarin','🌱'],['Thuja','🌿'],['Kirschlorbeer','🌿'],['Buchs','🌿'],['Apfelbaum','🌳'],['Kirschbaum','🌳'],['Oleander','🪴']];
 const KINDS=[['🌳','Baum'],['🌿','Strauch / Hecke'],['🌸','Staude / Blume'],['🥕','Gemüse'],['🌱','Kräuter'],['🪴','Kübelpflanze']];
@@ -1444,7 +1444,7 @@ const SHEETS={
   },
   rain(k){
     const c=checkDraft()[k],o=k==='r24'?[[0,'Kein Regen'],[2,'Schauer'],[10,'Verregneter Tag'],[20,'Starkes Gewitter']]:[[0,'Kein Regen'],[5,'Ein paar Schauer'],[15,'Ein Regentag'],[30,'Viel Regen']];
-    return [k==='r24'?'Regen in den letzten 24 Stunden':'Regen in den 6 Tagen davor',`<p class="hint">Eine Schätzung genügt. 1 mm Regen ist 1 Liter pro m².</p>${o.map(([v,t])=>pickRow(c&&c.v===v,'rainSet',k+':'+v,v?'🌧️':'☀️',t,v?'etwa '+v+' mm':'0 mm')).join('')}<div class="arearow"><label for="rainV">Genauer Wert</label>${numInp('rainV',c?c.v:'','min="0" max="300" step="0.5"')}<span>mm</span></div><div class="stack">${btn('Übernehmen','rainVal',k,'primary')}</div>`];
+    return [k==='r24'?'Regen in den letzten 24 Stunden':'Regen in den 6 Tagen davor',`${c?`<p class="hint">Eingetragen: <b>${mm(c.v)}</b> (${c.wx?'vom Wetterdienst':c.user||c.ok?'deine Angabe':'vom letzten Mal'}). Stimmt das nicht, wähle unten einen Wert oder trage ihn genau ein.</p>`:''}<p class="hint">Eine Schätzung genügt. 1 mm Regen ist 1 Liter pro m².</p>${o.map(([v,t])=>pickRow(c&&c.v===v,'rainSet',k+':'+v,v?'🌧️':'☀️',t,v?'etwa '+v+' mm':'0 mm')).join('')}<div class="arearow"><label for="rainV">Genauer Wert</label>${numInp('rainV',c?c.v:'','min="0" max="300" step="0.5"')}<span>mm</span></div><div class="stack">${btn('Übernehmen','rainVal',k,'primary')}</div>`];
   },
   last:()=>{const c=checkDraft().lastirr;return ['Wann hast du zuletzt gegossen?',Object.entries(LASTIRR).map(([v,t])=>pickRow(c&&c.v===v,'lastSet',v,{0:'💧',1:'🌙',2:'📅',5:'🗓️',9:'🤷'}[v],t)).join('')]},
   wx(mode){
@@ -1459,12 +1459,21 @@ const SHEETS={
     return ['Wie gross ist dein Garten?',`<div class="row">${field('Breite in m',numInp('gw',w,'min="2" max="100" step="0.5"'),'gw')}${field('Länge in m',numInp('gl',l,'min="2" max="100" step="0.5"'),'gl')}</div><h3>Form des Plans</h3>${seg('fmt',[['a4p','Hochformat'],['rect','Wie der Garten']],g.format)}<p class="hint" style="margin-top:8px">«Wie der Garten» passt besser, wenn dein Garten viel breiter als lang ist.</p><p class="err" id="sizeErr" role="alert"></p><div class="stack">${btn('Übernehmen','sizeSet','','primary')}</div>`];
   },
   sysNew:()=>['Womit giesst du?',[['pop','💦','Versenkregner','Fährt beim Giessen aus dem Boden'],['square','💦','Viereckregner','Schwenkt hin und her'],['impulse','💦','Impulsregner','Dreht ruckweise mit Klackgeräusch'],['circle','💦','Kreisregner','Dreht rundum'],['sector','💦','Sektorenregner','Giesst einen Kreisausschnitt'],['mobile','🌀','Anderer Regner am Schlauch',''],['drip','🌿','Tropfbewässerung','Schlauch direkt an den Pflanzen'],['manual','🪣','Von Hand','Kanne oder Schlauch']].map(r=>pickRow(false,'sysAdd',...r)).join('')+fold('Welchen Regner habe ich?',regnerGallery())],
+  bucket(i){
+    i=+i;const s=S.systems[i];if(!s||s.type==='manual')return null;
+    const n=(k,l,at)=>field(l,numInp('sy_'+k,s[k],`data-sys="${i}:${k}" ${at}`),'sy_'+k),many=activeSystems().filter(x=>x.type!=='manual').length>1;
+    return ['Eimertest 🪣',`${many?`<p class="hint">Für deine Bewässerung «${esc(s.name||IRR_NAMES[s.type])}».</p>`:''}
+    <h3>So geht der Eimertest (2 Min.)</h3>${BUCKET}
+    <h3>Wie viel Wasser kommt heraus?</h3><div class="row">${n('bucket','Eimer voll in Sek.','min="1" max="600"')}${n('covered','Fläche in m²','min="1" max="5000"')}</div>
+    ${fold('Genauer bei Regnern: Dosentest (20 Min.)',CANS+`<div class="row">${n('rate','Wasserleistung (mm pro Stunde)','min="0.5" max="60" step="0.5"')}</div>`,!!s.rate)}
+    <div class="stack">${btn('Fertig','closeSheet','','primary')}</div>`];
+  },
   sys(i){
     i=+i;const s=S.systems[i];if(!s)return null;const man=s.type==='manual',ks=watered(),drawn=S.icells.some(v=>v===i+1);
     const n=(k,l,at)=>field(l,numInp('sy_'+k,s[k],`data-sys="${i}:${k}" ${at}`),'sy_'+k),sel=(k,l,o)=>field(l,`<select id="sy_${k}" data-sys="${i}:${k}">${o.map(([v,t])=>`<option value="${v}"${s[k]===v?' selected':''}>${t}</option>`).join('')}</select>`,'sy_'+k);
     return [`${SYS_EMOJI[s.type]} ${esc(s.name||IRR_NAMES[s.type])}`,`<div class="row">${field('Name',inp('sy_name',s.name,`type="text" maxlength="40" data-sys="${i}:name"`),'sy_name')}${sel('type','Art',SYS_TYPES.map(t=>[t,IRR_NAMES[t]]))}</div>
     <h3>Welche Zonen giesst sie?</h3>${drawn?`<p class="hint">Im Plan eingezeichnet: ${esc(servesText(s,i))}.</p>`:ks.length?`<div class="chips">${ks.map(k=>chip((s.zones||[]).includes(k),'sysZone',i+':'+k,ZONE_EMOJI[k][0]+' '+ZONES[k].n)).join('')}</div>`:'<p class="hint">Lege zuerst eine Zone an.</p>'}<div>${btn(drawn?'Im Plan bearbeiten':'Stattdessen im Plan einzeichnen','sysDraw',i,'link')}</div>
-    ${man?'':`<h3>Wie viel Wasser kommt heraus?</h3><div class="row">${n('bucket','10-Liter-Eimer voll in (Sek.)','min="1" max="600"')}${n('covered','Bewässerte Fläche (m²)','min="1" max="5000"')}</div>${fold('So geht der Eimertest (2 Min.)',BUCKET)}${fold('Genauer bei Regnern: Dosentest (20 Min.)',CANS)}
+    ${man?'':`<h3>Wie viel Wasser kommt heraus?</h3>${fold('So geht der Eimertest (2 Min.)',BUCKET)}<div class="row">${n('bucket','10-Liter-Eimer voll in (Sek.)','min="1" max="600"')}${n('covered','Bewässerte Fläche (m²)','min="1" max="5000"')}</div>${fold('Genauer bei Regnern: Dosentest (20 Min.)',CANS)}
     <h3>Wochenplan (optional)</h3><div class="row">${n('days','Tage pro Woche','min="0" max="7"')}${n('mins','Minuten pro Lauf','min="0" max="240"')}${field('Startzeit',inp('sy_start',s.start,`type="text" placeholder="05:30" data-sys="${i}:start"`),'sy_start')}</div>
     ${fold('Weitere Angaben',`<div class="row">${sel('ctrl','Steuerung',[['none','Von Hand ein- und ausschalten'],['timer','Zeitschaltuhr'],['rain','Zeitschaltuhr mit Regensensor'],['smart','Bodenfeuchtesensor']])}${n('rate','Wasserleistung (mm pro Stunde)','min="0.5" max="60" step="0.5"')}${n('nzones','Ventile / Kreise','min="1" max="12"')}</div>`,!!s.rate||s.nzones>1||(s.ctrl&&s.ctrl!=='none'))}`}
     <div class="stack">${btn('Fertig','closeSheet','','primary')}${btn('Bewässerung entfernen','sysDel',i,'link danger')}</div>`];
@@ -1606,12 +1615,14 @@ const actions={
     const c=checkDraft(),it=checkItems().find(i=>i.k===k);if(!it)return;
     if(it.due&&!(it.has&&k.startsWith('m:'))){stepItem(k);return}
     if(it.due){stepItem(k);return}
-    const t=k==='last'?c.lastirr:k.startsWith('m:')?c.m[k.slice(2)]:c[k];if(!t)return;t.ok=!t.ok;save();render();
+    const t=k==='last'?c.lastirr:k.startsWith('m:')?c.m[k.slice(2)]:c[k];if(!t)return;
+    if(t.ok){t.ok=false;t.user=true;save();render();stepItem(k);return}
+    t.ok=true;save();render();
   },
   soilSet(v){const [k,f]=v.split(':');checkDraft().m[k]={f,s:'',ok:true};afterItem()},
   sensSet(k){const v=clampN(($('sens')||{}).value,0,60);if(v===null){toast('Bitte einen Wert zwischen 0 und 60 % eintragen.');return}checkDraft().m[k]={f:'',s:v,ok:true};afterItem()},
-  rainSet(v){const [k,x]=v.split(':');checkDraft()[k]={v:+x,ok:true};afterItem()},
-  rainVal(k){const v=clampN($('rainV').value,0,300);if(v===null){toast('Bitte einen Wert in mm eintragen.');return}checkDraft()[k]={v,ok:true};afterItem()},
+  rainSet(v){const [k,x]=v.split(':');checkDraft()[k]={v:+x,ok:true,user:true};afterItem()},
+  rainVal(k){const v=clampN($('rainV').value,0,300);if(v===null){toast('Bitte einen Wert in mm eintragen.');return}checkDraft()[k]={v,ok:true,user:true};afterItem()},
   lastSet(v){checkDraft().lastirr={v,ok:true};afterItem()},
   run:runCheck,
   recheck(){S.ck=null;recheck=true;render(true)},recheckOff(){S.ck=null;recheck=false;save();render(true)},
