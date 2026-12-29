@@ -1,0 +1,12 @@
+{
+  "appId": "ch.dayezo.garten",
+  "appName": "DAYEZO Garten",
+  "webDir": "www",
+  "backgroundColor": "#F7F8FA",
+  "loggingBehavior": "debug",
+  "android": { "minWebViewVersion": 111 },
+  "server": { "androidScheme": "https", "errorPath": "veraltet.html" },
+  "plugins": {
+    "LocalNotifications": { "smallIcon": "ic_stat_garten", "iconColor": "#2E8B57" }
+  }
+}

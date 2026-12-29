@@ -1,0 +1,22 @@
+{
+  "name": "dayezo-garten-ki",
+  "version": "1.0.0",
+  "private": true,
+  "description": "KI-Server der Gartenbewässerung (Cloudflare Worker) mit festem Limit",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "prompts": "node tools/prompts.mjs",
+    "test": "node --test 'test/*.test.mjs'",
+    "deploy": "npm test && wrangler deploy"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "1.25.0"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2",
+    "wrangler": "4.177.0"
+  }
+}

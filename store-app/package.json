@@ -1,0 +1,31 @@
+{
+  "name": "dayezo-garten",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Store-App der Gartenbewässerung für Android und iOS (Capacitor)",
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "build": "node tools/build.mjs",
+    "sync": "npm run build && cap sync",
+    "test": "npm run build && node --test 'test/*.test.mjs'",
+    "release-check": "node tools/release-check.mjs"
+  },
+  "dependencies": {
+    "@capacitor/android": "9.2.1",
+    "@capacitor/app": "9.0.3",
+    "@capacitor/core": "9.2.1",
+    "@capacitor/filesystem": "9.0.0",
+    "@capacitor/ios": "9.2.1",
+    "@capacitor/local-notifications": "9.0.1",
+    "@capacitor/preferences": "9.0.3",
+    "@capacitor/share": "9.0.3"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "9.2.1",
+    "esbuild": "0.28.2",
+    "pdfjs-dist": "3.11.174"
+  }
+}

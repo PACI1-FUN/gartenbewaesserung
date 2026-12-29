@@ -20,10 +20,11 @@ Die Empfehlungen sind Richtwerte, keine Messungen. Prototyp.
 - `index.html`: Styles, Berechnung (`compute`) und Oberfläche, ohne Build-Schritt
 - `fonts/`: Fredoka und Nunito (SIL Open Font License), `assets/`: App-Icon, `erklaervideo.mp4`: Rundgang (noch im alten Design)
 - Design: `.claude/skills/dayezo-ui-app/`, App-Farbe Grün #2E8B57
+- `store-app/`: Verpackung für Google Play und App Store, `ki-server/`: KI-Erkennung für die Store-App, `datenschutz.html`: Datenschutzerklärung der Store-App (Entwurf)
 
 ## Gespeicherte Daten
 
-Alles bleibt im Browser: `gartenwasser` (Garten, unverändert seit Version 17, nur ergänzt) und `gartenwasser.ui` (Name, Darstellung).
+Alles bleibt im Browser: `gartenwasser` (Garten, unverändert seit Version 17, nur ergänzt) und `gartenwasser.ui` (Name, Darstellung). `gartenwasser.bak` ist der letzte gute Stand; er wird geladen, wenn `gartenwasser` beschädigt ist.
 
 ## Veröffentlichen
 
