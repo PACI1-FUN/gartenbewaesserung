@@ -13,7 +13,7 @@ Die Empfehlungen sind Richtwerte, keine Messungen. Prototyp.
 - **Heute:** Tagescheck (Regen vom Wetterdienst, Fingerprobe, letzte Bewässerung), danach Aufgaben zum Abhaken mit Laufzeit oder Menge
 - **Zonen:** Bereiche, Gartenplan, Bewässerungen (Eimertest, Wochenplan), Pflanzen
 - **Wetter:** Prognose und die Werte, mit denen die App rechnet; alle lassen sich übersteuern
-- **Mehr:** Angaben sichern und einlesen, Beispielgarten mit vier Tagen, Anleitung, hell/dunkel
+- **Mehr:** Angaben sichern und einlesen, Sprache, Beispielgarten mit vier Tagen, Anleitung, hell/dunkel, DAYEZO
 
 ## Aufbau
 
@@ -23,7 +23,11 @@ Die Empfehlungen sind Richtwerte, keine Messungen. Prototyp.
 
 ## Gespeicherte Daten
 
-Alles bleibt im Browser: `gartenwasser` (Garten, unverändert seit Version 17, nur ergänzt) und `gartenwasser.ui` (Name, Darstellung).
+Alles bleibt im Browser: `gartenwasser` (Garten, unverändert seit Version 17, nur ergänzt) `gartenwasser.ui` (Name, Darstellung) und `gartenwasser.sprache`.
+
+## Sprachen
+
+Auswahl beim ersten Start und unter «Mehr». Übersetzt sind bisher nur die Sprachauswahl und der DAYEZO-Eintrag (Skript `DZ` in `index.html`), der übrige Inhalt ist deutsch.
 
 ## Veröffentlichen
 
