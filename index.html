@@ -188,9 +188,10 @@ details.more summary::-webkit-details-marker { display: none; } details.more sum
 
 /* Willkommen */
 .welcome { max-width: 640px; margin: 0 auto; min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; }
-.welcome .art { height: min(38vh, 330px); position: relative; background: var(--sky-1); flex: none; }
-.welcome .art::after { content: ""; position: absolute; inset: auto 0 0; height: 70px; background: linear-gradient(transparent, var(--bg)); }
-.welcome .copy { padding: 4px 24px 20px; flex: 1; }
+.welcome .art { height: min(22vh, 190px); position: relative; background: var(--sky-1); flex: none; }
+.welcome .art::after { content: ""; position: absolute; inset: auto 0 0; height: 40px; background: linear-gradient(transparent, var(--bg)); }
+.welcome .copy { padding: 4px 24px 14px; flex: 1; }
+@media (max-height: 700px) { .welcome .art { height: 17vh; } .welcome h1 { font-size: 27px; } .welcome p { font-size: 15.5px; margin-top: 8px; } .pills { margin-top: 12px; } .welcome .foot { gap: 8px; } }
 .mark { display: flex; align-items: center; gap: 7px; font: 600 16px var(--font-head); letter-spacing: .04em; margin-bottom: 10px; }
 .welcome h1 { font-size: clamp(28px, 8.6vw, 34px); line-height: 1.1; letter-spacing: -.01em; }
 .welcome p { font-size: 16.5px; color: var(--muted); margin-top: 10px; }
@@ -1303,7 +1304,7 @@ function vMore(){
   ${sec('App')}${r('👋','sun','Dein Name',ui.name?esc(ui.name):'Für die Begrüssung','name')}${r('🌐','lilac',DZ.t('lang'),DZ.name,'lang','dz')}${DEMO?'':r('🏡','leaf','Beispielgarten','Vier Tage zum Ausprobieren','','demo')}
   ${sec('Hilfe')}${r('📖','lilac','Hilfe','Kurze Anleitung','guide')}${r('🎬','rose','Erklärvideo','4 Minuten · zeigt noch das bisherige Design','video')}${r('🔒','mint','Datenschutz','Was gespeichert und übertragen wird','privacy')}
   ${DEMO?'':sec('Deine Angaben')+r('💾','sea','Angaben sichern','Als Datei oder Text','export')+r('📄','gray','Garten einlesen','Gesicherte Angaben oder Plan','import')+r('🗑️','rose','Neu beginnen','Alle Angaben löschen','reset')}
-  <p class="fine">Richtwerte, keine Messungen. Die App schaltet keine Bewässerung ein oder aus.<br>Version 20</p>
+  <p class="fine">Richtwerte, keine Messungen. Die App schaltet keine Bewässerung ein oder aus.<br>Version 21</p>
   ${sec('Darstellung')}${seg('theme',[['light','☀️ Hell'],['dark','🌙 Dunkel'],['auto','Wie das Gerät']],ui.theme)}<div style="margin-top:22px">${r(DZ.mark(34),'gray','DAYEZO',DZ.t('claim'),'dayezo','dz')}</div></div>`;
 }
 const SUN={'1.15':'überwiegend sonnig','1':'gemischt','0.8':'überwiegend schattig'};
