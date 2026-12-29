@@ -1473,7 +1473,7 @@ function vMore(){
   ${sec('App')}${r('👋','sun','Dein Name',ui.name?esc(ui.name):'Für die Begrüssung','name')}${r('🌐','lilac',DZ.t('lang'),DZ.name,'lang','dz')}${DEMO?'':r('🏡','leaf','Beispielgarten','Vier Tage zum Ausprobieren','','demo')}
   ${sec('Hilfe')}${r('📖','lilac','Hilfe','Kurze Anleitung','guide')}${r('🎬','rose','Erklärvideo','4 Minuten · zeigt noch das bisherige Design','video')}${r('🔒','mint','Datenschutz','Was gespeichert und übertragen wird','privacy')}
   ${DEMO?'':sec('Deine Angaben')+r('💾','sea','Angaben sichern','Als Datei oder Text','export')+r('📄','gray','Garten einlesen','Gesicherte Angaben oder Plan','import')+r('🗑️','rose','Neu beginnen','Alle Angaben löschen','reset')}
-  <p class="fine">Richtwerte, keine Messungen. Die App schaltet keine Bewässerung ein oder aus.<br>Version 25</p>
+  <p class="fine">Richtwerte, keine Messungen. Die App schaltet keine Bewässerung ein oder aus.<br>Version 26</p>
   ${sec('Darstellung')}${seg('theme',[['light','☀️ Hell'],['dark','🌙 Dunkel'],['auto','Wie das Gerät']],ui.theme)}<div style="margin-top:22px">${r(DZ.mark(34),'gray','DAYEZO',DZ.t('claim'),'dayezo','dz')}</div></div>`;
 }
 const SUN={'1.15':'überwiegend sonnig','1':'gemischt','0.8':'überwiegend schattig'};
@@ -1590,6 +1590,18 @@ const refresh=()=>{render();if(sheet)drawSheet()};
 /* Sheets */
 const pickRow=(on,act,val,e,t,s)=>`<button type="button" class="pick ${on?'on':''}" aria-pressed="${!!on}" data-action="${act}" data-value="${esc(val)}"><span class="e" aria-hidden="true">${e}</span><span>${t}${s?`<small>${s}</small>`:''}</span></button>`;
 const BUCKET='<ol><li>Stelle einen 10-Liter-Eimer unter den Hahn, an dem diese Bewässerung hängt.</li><li>Drehe ganz auf und stoppe die Sekunden, bis der Eimer voll ist.</li><li>Trage die Sekunden und die bewässerte Fläche unten ein.</li></ol><p>Ohne diese Angaben rechnet die App mit einem Schätzwert.</p>';
+// Richtwerte für Eimertest und Wasserleistung (mm pro Stunde), je nach Art
+const RATE_RANGE={pop:[8,40,'Versenkregner (Getrieberegner 8–15, Sprühdüsen 25–40)'],square:[5,12,'Viereckregner'],impulse:[5,10,'Impulsregner'],circle:[8,15,'Kreisregner'],sector:[8,15,'Sektorenregner'],mobile:[5,15,'Regner am Schlauch'],drip:[3,8,'Tropfschlauch (je nach Abstand der Tropfer)']};
+const fmtN=v=>String(Math.round(v*10)/10).replace('.',',');
+function bucketHint(s){
+  const r=RATE_RANGE[s.type]||[5,15,'Regner'],lpm=s.bucket?600/s.bucket:null,mm=s.bucket&&s.covered?rateOf({bucket:s.bucket,covered:s.covered}):null;
+  let you='';
+  if(lpm){you=`<p style="margin:8px 0 0"><b>Deine Werte:</b> ${fmtN(lpm)} Liter pro Minute`+(mm?`, auf ${s.covered} m² also <b>${fmtN(mm)} mm pro Stunde</b>.`:'. Trage noch die Fläche ein.')+'</p>';
+    if(s.bucket<10)you+='<p class="hint" style="margin:4px 0 0">Unter 10 Sekunden ist sehr schnell. Stimmt die Zahl?</p>';
+    else if(s.bucket>90)you+='<p class="hint" style="margin:4px 0 0">Über 90 Sekunden ist langsam: Ist der Hahn ganz offen, oder ist der Schlauch dünn oder lang?</p>';
+    if(mm&&(mm<r[0]/2||mm>r[1]*2))you+=`<p class="hint" style="margin:4px 0 0">Das liegt weit neben dem Richtwert. Prüfe die Fläche: Gemeint ist nur die Fläche, die diese Bewässerung gleichzeitig giesst.</p>`}
+  return `<div class="note"><b>Richtwerte</b><ul style="margin:6px 0 0;padding-left:20px"><li>Ein normaler Gartenhahn füllt den 10-Liter-Eimer in <b>25 bis 40 Sekunden</b> (15 bis 25 Liter pro Minute).</li><li>${r[2]}: etwa <b>${r[0]} bis ${r[1]} mm pro Stunde</b>.</li><li>Beispiel: Eimer in 30 Sek. voll, 100 m² Fläche → 20 Liter pro Minute → 12 mm pro Stunde.</li></ul>${you}</div>`;
+}
 const CANS='<ol><li>Verteile 4 bis 6 gleiche Gefässe mit geradem Rand auf der Fläche.</li><li>Lass den Regner genau 15 Minuten laufen.</li><li>Miss mit dem Lineal die Wasserhöhe in Millimetern und nimm den Durchschnitt.</li><li>Rechne mal 4 und trage die Zahl bei «Wasserleistung (mm pro Stunde)» ein. Beispiel: 3 mm ergeben 12.</li></ol><p>Steht das Wasser sehr unterschiedlich hoch, verteilt der Regner ungleichmässig.</p>';
 const canAI=()=>!!(window.claude&&window.claude.use);
 const COMMON=[['Rosen','🌸'],['Lavendel','🌸'],['Hortensie','🌸'],['Tomaten','🥕'],['Salat','🥕'],['Zucchetti','🥕'],['Basilikum','🌱'],['Rosmarin','🌱'],['Thuja','🌿'],['Kirschlorbeer','🌿'],['Buchs','🌿'],['Apfelbaum','🌳'],['Kirschbaum','🌳'],['Oleander','🪴']];
@@ -1679,6 +1691,7 @@ const SHEETS={
     return ['Eimertest 🪣',`${many?`<p class="hint">Für deine Bewässerung «${esc(s.name||IRR_NAMES[s.type])}».</p>`:''}
     <h3>So geht der Eimertest (2 Min.)</h3>${BUCKET}
     <h3>Wie viel Wasser kommt heraus?</h3><div class="row">${n('bucket','Eimer voll in Sek.','min="1" max="600"')}${n('covered','Fläche in m²','min="1" max="5000"')}</div>
+    ${bucketHint(s)}
     ${fold('Genauer bei Regnern: Dosentest (20 Min.)',CANS+`<div class="row">${n('rate','Wasserleistung (mm pro Stunde)','min="0.5" max="60" step="0.5"')}</div>`,!!s.rate)}
     <div class="stack">${btn('Fertig','closeSheet','','primary')}</div>`];
   },
@@ -1687,7 +1700,7 @@ const SHEETS={
     const n=(k,l,at)=>field(l,numInp('sy_'+k,s[k],`data-sys="${i}:${k}" ${at}`),'sy_'+k),sel=(k,l,o)=>field(l,`<select id="sy_${k}" data-sys="${i}:${k}">${o.map(([v,t])=>`<option value="${v}"${s[k]===v?' selected':''}>${t}</option>`).join('')}</select>`,'sy_'+k);
     return [`${SYS_EMOJI[s.type]} ${esc(s.name||IRR_NAMES[s.type])}`,`<div class="row">${field('Name',inp('sy_name',s.name,`type="text" maxlength="40" data-sys="${i}:name"`),'sy_name')}${sel('type','Art',SYS_TYPES.map(t=>[t,IRR_NAMES[t]]))}</div>
     <h3>Welche Bereiche giesst sie?</h3>${drawn?`<p class="hint">Im Plan eingezeichnet: ${servesText(s,i)}.</p>`:ks.length?`${multi()?'<p class="hint" style="margin-top:0">Eine Bewässerung kann Bereiche in mehreren Zonen giessen.</p>':''}<div class="chips">${ks.map(k=>chip((s.zones||[]).includes(k),'sysZone',i+':'+k,ZONE_EMOJI[kk(k)][0]+' '+kName(k))).join('')}</div>`:'<p class="hint">Lege zuerst einen Bereich an.</p>'}${hidIn?'<p class="hint">Im Haus gehen nur Tropfbewässerung oder von Hand.</p>':''}<div>${btn(drawn?'Im Plan bearbeiten':'Stattdessen im Plan einzeichnen','sysDraw',i,'link')}</div>
-    ${man?'':`<h3>Wie viel Wasser kommt heraus?</h3>${fold('So geht der Eimertest (2 Min.)',BUCKET)}<div class="row">${n('bucket','10-Liter-Eimer voll in (Sek.)','min="1" max="600"')}${n('covered','Bewässerte Fläche (m²)','min="1" max="5000"')}</div>${fold('Genauer bei Regnern: Dosentest (20 Min.)',CANS)}
+    ${man?'':`<h3>Wie viel Wasser kommt heraus?</h3>${fold('So geht der Eimertest (2 Min.)',BUCKET)}<div class="row">${n('bucket','10-Liter-Eimer voll in (Sek.)','min="1" max="600"')}${n('covered','Bewässerte Fläche (m²)','min="1" max="5000"')}</div>${bucketHint(s)}${fold('Genauer bei Regnern: Dosentest (20 Min.)',CANS)}
     <h3>Wochenplan (optional)</h3><div class="row">${n('days','Tage pro Woche','min="0" max="7"')}${n('mins','Minuten pro Lauf','min="0" max="240"')}${field('Startzeit',inp('sy_start',s.start,`type="text" placeholder="05:30" data-sys="${i}:start"`),'sy_start')}</div>
     ${fold('Weitere Angaben',`<div class="row">${sel('ctrl','Steuerung',[['none','Von Hand ein- und ausschalten'],['timer','Zeitschaltuhr'],['rain','Zeitschaltuhr mit Regensensor'],['smart','Bodenfeuchtesensor']])}${n('rate','Wasserleistung (mm pro Stunde)','min="0.5" max="60" step="0.5"')}${n('nzones','Ventile / Kreise','min="1" max="12"')}</div>`,!!s.rate||s.nzones>1||(s.ctrl&&s.ctrl!=='none'))}`}
     <div class="stack">${btn('Fertig','closeSheet','','primary')}${btn('Bewässerung entfernen','sysDel',i,'link danger')}</div>`];
@@ -2017,7 +2030,7 @@ document.addEventListener('change',e=>{
   if(d.sys){
     const [i,k]=d.sys.split(':'),s=S.systems[+i];if(!s)return;
     if(t.type==='number'){const v=t.value===''?null:clampN(t.value,+t.min,t.max?+t.max:1e5);if(t.value!==''&&v===null){toast(`Bitte einen Wert zwischen ${t.min} und ${t.max} eintragen.`);t.value=s[k]==null?'':s[k];return}s[k]=v}else s[k]=t.value;
-    save();render();if(k==='type'||k==='name')drawSheet();
+    save();render();if(['type','name','bucket','covered'].includes(k))drawSheet();
   }
 });
 document.addEventListener('keydown',e=>{
