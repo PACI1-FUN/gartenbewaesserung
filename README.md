@@ -27,7 +27,7 @@ Alles bleibt im Browser: `gartenwasser` (Garten, unverändert seit Version 17, n
 
 ## Sprachen
 
-Auswahl beim ersten Start und unter «Mehr». Übersetzt sind bisher nur die Sprachauswahl und der DAYEZO-Eintrag (Skript `DZ` in `index.html`), der übrige Inhalt ist deutsch.
+Auswahl beim ersten Start und unter «Mehr». Übersetzt sind bisher nur die Sprachauswahl, der DAYEZO-Eintrag und der Name der App (Skript `DZ` in `index.html`), der übrige Inhalt ist deutsch.
 
 ## Veröffentlichen
 
