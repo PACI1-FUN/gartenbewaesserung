@@ -1513,7 +1513,7 @@ function vMore(){
   ${sec('App')}${r('👋','sun','Dein Name',ui.name?esc(ui.name):'Für die Begrüssung','name')}${r('🌐','lilac',DZ.t('lang'),DZ.name,'lang','dz')}${DEMO?'':r('🏡','leaf','Beispielgarten','Vier Tage zum Ausprobieren','','demo')}
   ${sec('Hilfe')}${r('📖','lilac','Hilfe','Kurze Anleitung','guide')}${r('🎬','rose','Erklärvideo','4 Minuten · zeigt noch das bisherige Design','video')}${r('🔒','mint','Datenschutz','Was gespeichert und übertragen wird','privacy')}
   ${DEMO?'':sec('Deine Angaben')+r('💾','sea','Angaben sichern','Als Datei oder Text','export')+r('📄','gray','Garten einlesen','Gesicherte Angaben oder Plan','import')+r('🗑️','rose','Neu beginnen','Alle Angaben löschen','reset')}
-  <p class="fine">Richtwerte, keine Messungen. Die App schaltet keine Bewässerung ein oder aus.<br>Version 31</p>
+  <p class="fine">Richtwerte, keine Messungen. Die App schaltet keine Bewässerung ein oder aus.<br>Version 31.1</p>
   ${sec('Darstellung')}${seg('theme',[['light','☀️ Hell'],['dark','🌙 Dunkel'],['auto','Wie das Gerät']],ui.theme)}<div style="margin-top:22px">${r(DZ.mark(34),'gray','DAYEZO',DZ.t('claim'),'dayezo','dz')}</div></div>`;
 }
 const SUN={'1.15':'überwiegend sonnig','1':'gemischt','0.8':'überwiegend schattig'};
@@ -1551,13 +1551,13 @@ function vPlan(){
     :tool==='tree'?'Tippe dorthin, wo ein Baum steht. Er erscheint als runde Krone. Nochmals antippen: Name und Grösse der Krone ändern.':tool==='plant'?'Tippe auf das Feld, wo die Pflanze steht.':'Fahre mit dem Finger über die Felder. Ein gefärbtes Feld nochmals antippen entfernt es.';
   const inW=wiz&&wiz.planZone!=null,wzs=inW?zoneSystems(S.zi):[];
   const wNote=inW?`<p class="note" style="margin:0 0 8px"><b>${i?'Letzter Schritt: Bewässerung einzeichnen':'Plan: Bereiche und Pflanzen'}</b><br>${i?'Setze die Regner oder male die Fläche, die nass wird. Dann «Weiter».':'Prüfe die Flächen, setze Bäume und Pflanzen. '+(wzs.length?'Danach zeichnest du die Bewässerung ein.':'Dann «Weiter».')}</p>`:'';
-  return `<div class="plan"><div class="wiz-top"><span></span><span>${inW&&multi()?'Zone '+(S.zi+1)+' von '+S.zones.length+' · ':''}${multi()?esc(zName(S.zi))+' zeichnen':'Garten zeichnen'}</span><button type="button" data-action="planDone" aria-label="Schliessen">${icon('x')}</button></div>
+  return `<div class="plan"><div class="wiz-top">${inW?`<button type="button" data-action="planBack" aria-label="Zurück">${icon('back')}</button>`:'<span></span>'}<span>${inW&&multi()?'Zone '+(S.zi+1)+' von '+S.zones.length+' · ':''}${multi()?esc(zName(S.zi))+' zeichnen':'Garten zeichnen'}</span><button type="button" data-action="planDone" aria-label="Schliessen">${icon('x')}</button></div>
   ${sys.length?`<div style="margin:6px 0">${seg('planMode',[['z','Bereiche'],['i','Bewässerung']],planMode)}</div>`:''}
   ${!i&&planPre&&S.cells.some(c=>c===planPre)?'':wNote}<div class="chips scroll" role="group" aria-label="Was zeichnest du?">${tools}</div>
   ${!i&&planPre&&S.cells.some(c=>c===planPre)?`<p class="note" style="margin:0 0 8px">${inW?`<b>${i?'Letzter Schritt: Bewässerung':'Schritt: Bereiche und Pflanzen'}</b><br>`:''}Übernommen: <b>${ZONES[planPre].n}</b> füllt die Fläche, die übrigen Bereiche liegen unten als Streifen. Male sie an die richtige Stelle, Bäume mit «🌳 Baum setzen». ${btn('Vorbelegung aufheben','planClear','pre','link')}</p>`:''}
-  <p class="hint" style="text-align:center;margin:0 0 8px">${hint} Ein Feld ist etwa ${String(g.cm).replace('.',',')} m breit.</p>
+  <p class="hint" style="text-align:center;margin:0 0 8px">${hint} Masse: ${S.garden.w} × ${S.garden.l} m, ändern mit «📐 Masse». Ein Feld ist etwa ${String(g.cm).replace('.',',')} m breit.</p>
   <div class="gridbox">${planImg&&tplOn?`<img id="tplImg" src="${planImg}" alt="">`:''}<div id="grid" class="pgrid ${planImg&&tplOn?'tpl':''}"></div></div>
-  <div class="plan-tools"><button type="button" class="chip" data-action="undo" id="undoBtn">↶ Rückgängig</button>${i?'':btn('🗑️ Leeren','planClear','all','chip')}${btn('📐 Masse','sheet','size','chip')}${planImg?chip(tplOn,'tpl','','🖼️ Vorlage'):''}</div>
+  <div class="plan-tools"><button type="button" class="chip" data-action="undo" id="undoBtn">↶ Rückgängig</button>${i?'':btn('📐 Masse','sheet','size:'+S.zi,'chip')+btn('🗑️ Leeren','planClear','all','chip')}${btn('📐 Masse','sheet','size','chip')}${planImg?chip(tplOn,'tpl','','🖼️ Vorlage'):''}</div>
   <p class="hint" id="areas" style="text-align:center;margin-bottom:12px" aria-live="polite"></p>${i?'':planGiven()}${btn(inW?(!i&&wzs.length?'Weiter: Bewässerung einzeichnen':'Weiter'):'Fertig','planDone','','primary')}</div>`;
 }
 // Im Plan: die beim Einrichten angegebenen Flächen (Richtwerte) zeigen und änderbar machen
@@ -2128,6 +2128,10 @@ const actions={
   pcNp(v){const [i,j]=v.split('|'),p=(S.zones[+i]||{plants:[]}).plants[+j];if(p){p.np=true;save();refresh()}},
   pcAll(i){planIssues(+i).forEach(x=>{if(x.ok)actions[x.ok[0]](x.ok[1])});save();if(wiz&&wiz.planZone!=null){wizPlanNext();return}closeSheet();render();if(!nextStep(+i))toast('Übernommen')},
   wizPlanNext(){wizPlanNext()},
+  // Zurück aus dem Plan der Einrichtung: von der Bewässerung zu den Bereichen, von dort zur Frage «Wie giesst du»
+  planBack(){if(!wiz||wiz.planZone==null){actions.planDone();return}plantDraft=null;save();
+    if(wiz.phase==='i'){wiz.phase='z';planMode='z';ihead=false;render(true);return}
+    wiz.planZone=null;wiz.phase=null;view='wiz';wiz.part='irr';wizEnter();render(true)},
   irrZone(i){i=+i;if(!S.zones[i])return;closeSheet();S.zi=i;geom();wiz={step:3,part:'irr',only:'irr',single:true,picks:{},rooms:[],sel:[],asg:{},asgU:{},n:0,inside:false,names:[]};wizEnter();view='wiz';render(true)},
   irrHand(i){const Z=S.zones[+i];if(!Z)return;Z.irrSet=true;if(S.hasIrr==null)S.hasIrr=S.systems.length>0;save();closeSheet();render();toast('Gespeichert: In «'+Z.name+'» giesst du von Hand.')},
   planZ(i){if(S.zones[+i]){if(S.zi!==+i)UNDO.length=0;S.zi=+i;geom()}openPlan('z')},
