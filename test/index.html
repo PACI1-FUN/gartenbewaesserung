@@ -1375,8 +1375,8 @@ function vWizard(){
       foot=btn('Weiter','wizNext','','primary',!wiz.rooms.length);
     }else if(wiz.part==='plants'){
       const has=Object.keys(S.areas).length>0;
-      h=`<h1>Was wächst ${where}? 🌼</h1><p class="hint" style="margin:-6px 4px 14px;font-size:15px">Wähle alles, was du giesst. Jeder Bereich bekommt seine eigene Empfehlung. Ändern kannst du das jederzeit.</p>${zonePicker(wiz.picks,'wizPick',true)}<p class="hint" style="margin:10px 4px 0">Die Flächen gibst du später zusammen mit der Grösse des Gartens an.</p>`;
-      foot=btn('Weiter','wizNext','','primary',!Object.keys(wiz.picks).length&&!has)+btn('Lieber Plan einlesen oder zeichnen','sheet','addZone:'+S.zi,'link');
+      h=`<h1>Was wächst ${where}? 🌼</h1><p class="hint" style="margin:-6px 4px 14px;font-size:15px">Wähle alles, was du giesst. Jeder Bereich bekommt seine eigene Empfehlung. Ändern kannst du das jederzeit.</p>${zonePicker(wiz.picks,'wizPick',true)}<p class="hint" style="margin:10px 4px 0">Die Flächen gibst du später zusammen mit der Grösse des Gartens an.</p>${planImg?note('','🖼️ <b>Plan-Bild geladen.</b> Es liegt später im Plan als Vorlage unter dem Raster, damit du die Bereiche nachzeichnen kannst.'):'<p class="hint" style="margin:6px 4px 0">Hast du einen Plan als Bild, zum Beispiel aus GARDENA myGarden oder eine Skizze? Lade ihn unten hoch, als Datei (Bild oder PDF) oder als Foto mit dem Handy: Er dient später im Plan als Vorlage.</p>'}`;
+      foot=btn('Weiter','wizNext','','primary',!Object.keys(wiz.picks).length&&!has)+btn(planImg?'🖼️ Anderes Plan-Bild hochladen':'📸 Plan hochladen: Datei oder Foto','pickFile','tpl','link');
     }else{
       const ks=watered().filter(k=>kz(k)===S.zi),okT=t=>!inside||IN_OK(t);
       const old=S.systems.map((x,i)=>[x,i]).filter(([x])=>okT(x.type)&&x.type!=='manual');
@@ -1917,7 +1917,7 @@ const SHEETS={
   addZone(i){
     if(i!==''&&S.zones[+i]){S.zi=+i;geom()}
     if(S.zones[S.zi].kind==='in'){sheet.name='rooms';sheet.arg=String(S.zi);zrooms=null;return SHEETS.rooms(sheet.arg)}
-    return ['Bereich hinzufügen'+(multi()?' · '+esc(zName(S.zi)):''),(S.zi===0?pickRow(false,'pickFile','plan','📸','Plan fotografieren oder laden',canAI()?'Bereiche werden vorgeschlagen':'Zum Nachzeichnen auf dem Bild'):'')+pickRow(false,'zonesList',S.zi,'📋','Aus Liste wählen','Rasen, Beet, Hecke, Bäume …')+pickRow(false,'plan','z','✏️','Selbst zeichnen','Mit dem Finger auf dem Raster')+busyHTML()];
+    return ['Bereich hinzufügen'+(multi()?' · '+esc(zName(S.zi)):''),pickRow(false,'pickFile',S.zi===0?'plan':'tpl','📸','Plan hochladen: Datei oder Foto',S.zi===0&&canAI()?'Bereiche werden vorgeschlagen':'Zum Nachzeichnen auf dem Bild')+pickRow(false,'zonesList',S.zi,'📋','Aus Liste wählen','Rasen, Beet, Hecke, Bäume …')+pickRow(false,'plan','z','✏️','Selbst zeichnen','Mit dem Finger auf dem Raster')+busyHTML()];
   },
   addSys:()=>['Bewässerung hinzufügen',pickRow(false,'pickFile','irr','📸','Plan fotografieren oder laden',canAI()?'Bewässerungen werden vorgeschlagen':'Zum Nachzeichnen auf dem Bild')+pickRow(false,'sheet','sysNew','📋','Aus Liste wählen','Versenkregner, Tropfschlauch …')+(activeSystems().length?pickRow(false,'plan','i','✏️','Selbst einzeichnen','Welche Bewässerung giesst welche Fläche?'):'')+busyHTML()],
   addPlant:()=>{const outs=S.zones.map((z,i)=>[z,i]).filter(([z])=>z.kind!=='in'),zi=S.zones[S.zi].kind==='in'&&outs.length?outs[0][1]:S.zi;
@@ -2092,6 +2092,7 @@ async function readFile(f,kind){
 }
 async function useMaterial(mat,label,kind){
   const img=mat.blobs.length?await blobToURL(mat.blobs[0]):'';let n=null;
+  if(kind==='tpl'){if(!img){toast('Darin war kein Bild zu finden. Nimm bitte ein Bild (PNG oder JPG) oder ein PDF mit dem Plan.');return}planImg=img;tplOn=true;closeSheet();if(view==='wiz'){render(true);toast('Plan-Bild geladen: Es erscheint im Plan als Vorlage.')}else{openPlan('z');toast('Zeichne die Bereiche auf deinem Bild nach.')}return}
   if(canAI()){setBusy('Wird ausgewertet … Das kann bis zu einer Minute dauern.');try{n=await(kind==='irr'?aiIrr:aiExtract)(mat.blobs,mat.text)}catch(e){n=null}}
   if(kind==='irr'){
     if(!n||!Array.isArray(n.systems)||!n.systems.length){const l=sysFromLegacy(parseText(mat.text).irr);n=l?{systems:[l],grid:null}:null}
