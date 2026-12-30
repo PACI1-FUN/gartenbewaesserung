@@ -532,6 +532,9 @@ const sizeText=key=>potK(kk(key))?potsOf(key)+(potsOf(key)===1?' Topf':' Töpfe'
 const plantZone=p=>p.r==null?p.z:S.cells[p.r*GC+p.c];
 function activeSystems(){return S.hasIrr?S.systems:[]}
 const anyAssigned=()=>activeSystems().some(s=>(s.zones||[]).length)||S.zones.some(z=>(z.icells||[]).some(Boolean));
+function zoneParts(key){const zi=kz(key),k=kk(key),inside=isIn(key),systems=activeSystems();
+  return withZone(zi,()=>{const cnt={};let tot=0;S.cells.forEach((z,i)=>{if(z===k){tot++;const s=S.icells[i];if(s)cnt[s]=(cnt[s]||0)+1}});
+    return Object.keys(cnt).map(id=>({idx:id-1,sys:systems[id-1],share:cnt[id]/tot})).filter(q=>q.sys&&q.sys.type!=='manual'&&(!inside||IN_OK(q.sys.type))&&q.share>=.05).sort((a,b)=>b.share-a.share)})}
 function zoneSys(key){
   const zi=kz(key),k=kk(key),inside=isIn(key),systems=activeSystems(),ok=s=>s&&(!inside||IN_OK(s.type));
   return withZone(zi,()=>{
@@ -583,7 +586,7 @@ function compute(inp){
     const d0=hasS?Math.max(0,root*10*(soil.fc-th)/100):FINGER[st].f*raw;
     const src=hasS?'Messgerät '+th+' %':FINGER[st].t;
     const wet=hasS?th>=soil.fc-1:st===5;
-    const lt=(k==='lawn'||k==='lawnS')?lawnT(k):null,kc=z.kc*(lt?lt[2]:1),et0=e0,proj=Math.max(0,d0+kc*et0*3-effF),trigger=z.trig*raw;
+    const lt=(k==='lawn'||k==='lawnS')?lawnT(k):null,an=k.startsWith('lawn')?{f:1,l:[]}:areaNeed(k),kc=z.kc*(lt?lt[2]:1)*an.f,et0=e0,proj=Math.max(0,d0+kc*et0*3-effF),trigger=z.trig*raw;
     const warns=[];
     let status,reason,mm=0;
     if(lt&&lt[0]==='neu')warns.push('Neuer Rasen: bis er angewachsen ist, täglich kurz giessen, damit die oberste Schicht feucht bleibt.');
@@ -604,27 +607,29 @@ function compute(inp){
       if(heat&&!inside&&!potK(k)&&!newPlants)reason='Hitzetage: heute ganz früh am Morgen gründlich giessen, dann 2–3 Tage Pause.'+(k.startsWith('lawn')?' Der Rasen darf braun werden und erholt sich nach dem nächsten Regen.':'');
       if(heat&&(potK(k)||newPlants))reason='Hitzetage: '+(potK(k)?'Töpfe trocknen schnell aus.':'Neu Gepflanztes hat kurze Wurzeln.')+' Früh am Morgen giessen und täglich die Fingerprobe machen.';
     }
-    const zs=zoneSys(key),sy=zs.sys,rate=(sy&&sy.type!=='manual')?rateZ(sy,kz(key)):null;
+    const zs=zoneSys(key),sy=zs.sys,rate=(sy&&sy.type!=='manual')?rateZ(sy,kz(key)):null,parts=zoneParts(key).map(q=>({...q,rate:rateZ(q.sys,kz(key))}));
     const litres=mm*area,mins=(rate&&mm>0)?mm/rate*60:null;
     let daysNext=status==='go'?Math.max(1,Math.min(7,Math.round(raw*(1-z.trig+.3)/(kc*et0||1)))):(status==='wait'?Math.max(1,Math.min(7,Math.floor((trigger-Math.max(0,d0-effF))/(kc*et0||1)))):2);
     if(status==='go'&&proj-mm>.1*raw)daysNext=2;
     if(status==='go'&&heat&&!inside)daysNext=(potK(k)||newPlants)?1:Math.min(3,Math.max(2,daysNext));
     const wk=Math.max(0,kc*et0*7-(inside?0:effRain(f24+f23+f47)));
-    if(zs.idx>=0){const q=sysNeed[zs.idx]||(sysNeed[zs.idx]={num:0,den:0});q.num+=wk*area;q.den+=area}
-    zr.push({k:key,base:k,inside,heatPrio:(newPlants?0:potK(k)?1:k==='veg'?2:k==='bed'||k==='dry'?3:k==='shrub'?4:k==='tree'?5:6),zi:kz(key),z,area,src,raw,status,reason,mm,litres,mins,rate,sy,idx:zs.idx,cover:zs.cover,assumed:zs.assumed,daysNext,warns,plants:here,newPlants,soil:S.garden.soil});
+    if(parts.length>1)parts.forEach(pt=>{const q=sysNeed[pt.idx]||(sysNeed[pt.idx]={num:0,den:0});q.num+=wk*area*pt.share;q.den+=area*pt.share});else if(zs.idx>=0){const q=sysNeed[zs.idx]||(sysNeed[zs.idx]={num:0,den:0});q.num+=wk*area;q.den+=area}
+    zr.push({k:key,base:k,inside,heatPrio:(newPlants?0:potK(k)?1:k==='veg'?2:k==='bed'||k==='dry'?3:k==='shrub'?4:k==='tree'?5:6),zi:kz(key),z,area,src,raw,status,reason,mm,litres,mins,rate,sy,idx:zs.idx,cover:zs.cover,assumed:zs.assumed,daysNext,warns,plants:here,newPlants,soil:S.garden.soil,parts:parts.length>1?parts:null,need:an});
   });
   // Jede Anlage läuft nur einmal; die Laufzeit richtet sich nach ihrer grössten Zone
+  // Giessen mehrere Bewässerungen Teile eines Bereichs, bekommt jede ihre eigene Laufzeit
   const grp=new Map(),tasks=[];
-  zr.forEach(z=>{if(z.status==='go'&&z.mins){const g=grp.get(z.idx)||[];g.push(z);grp.set(z.idx,g)}});
+  zr.forEach(z=>{if(z.status!=='go'||!z.mm)return;const ps=z.parts||(z.mins?[{idx:z.idx,sys:z.sy,share:z.cover,rate:z.rate}]:[]);ps.forEach(pt=>{if(!pt.rate)return;const g=grp.get(pt.idx)||[];g.push({z,a:z.area*pt.share,mins:z.mm/pt.rate*60,sy:pt.sys});grp.set(pt.idx,g)})});
   grp.forEach((g,i)=>{
-    const dom=g.reduce((x,y)=>y.area>x.area?y:x);
-    g.forEach(z=>{z.run=dom.mins;z.dom=z===dom});
-    tasks.push({key:'s:'+i,title:dom.sy.name||IRR_NAMES[dom.sy.type],line:fmtMin(dom.mins)+' laufen lassen',emoji:SYS_EMOJI[dom.sy.type],tone:dom.sy.type==='drip'?'leaf':'sky',zone:dom.k});
+    const dom=g.reduce((x,y)=>y.a>x.a?y:x);
+    g.forEach(e=>{e.z.runs=e.z.runs||{};e.z.runs[i]=dom.mins;if(e.z.idx===i){e.z.run=dom.mins;e.z.dom=e===dom}});
+    const more=new Set(g.map(e=>e.z.k)).size>1||g.some(e=>e.z.parts);
+    tasks.push({key:'s:'+i,title:dom.sy.name||IRR_NAMES[dom.sy.type],line:fmtMin(dom.mins)+' laufen lassen'+(dom.z.parts?' · '+kName(dom.z.k)+' '+Math.round(dom.a)+' m²':''),emoji:SYS_EMOJI[dom.sy.type],tone:dom.sy.type==='drip'?'leaf':'sky',zone:dom.z.k});
   });
   // Im Betrieb: Was die Bewässerung nicht schafft, wird als eigene Aufgabe angezeigt
   zr.forEach(z=>{if(z.status!=='go'||!z.mins||!z.run)return;
-    const got=z.run/60*z.rate*z.cover,miss=Math.round((z.mm-got)*z.area);
-    if(z.mm>got*1.2&&miss>=2)tasks.push({key:'x:'+z.k,title:kName(z.k)+' nachgiessen',line:(z.cover<.8?Math.round(z.cover*100)+' % abgedeckt':'Braucht mehr als die Bewässerung bringt')+' · von Hand '+cans(miss),emoji:'🪣',tone:'sun',zone:z.k})});
+    const got=z.parts?z.parts.reduce((x,pt)=>x+((z.runs||{})[pt.idx]||0)/60*pt.rate*pt.share,0):z.run/60*z.rate*z.cover,cov=z.parts?Math.min(1,z.parts.reduce((x,pt)=>x+pt.share,0)):z.cover,miss=Math.round((z.mm-got)*z.area);
+    if(z.mm>got*1.2&&miss>=2)tasks.push({key:'x:'+z.k,title:kName(z.k)+' nachgiessen',line:(cov<.8?Math.round(cov*100)+' % abgedeckt':'Braucht mehr als die Bewässerung bringt')+' · von Hand '+cans(miss),emoji:'🪣',tone:'sun',zone:z.k})});
   zr.forEach(z=>{if(z.status==='go'&&!z.mins)tasks.push({key:'z:'+z.k,title:kName(z.k),line:'Von Hand · '+cans(z.litres),emoji:'🪣',tone:'sun',zone:z.k})});
   if(heat){const pz=t=>{const z=zr.find(x=>x.k===t.zone);return z?z.heatPrio:9};tasks.sort((a,b)=>pz(a)-pz(b));tasks.forEach(t=>{if(/früh|5–7/.test(t.line))return;t.line=/ Min\./.test(t.line)?t.line.replace(' laufen lassen',' laufen lassen · 5–7 Uhr'):t.line+' · früh am Morgen'})}
   return {zr,alerts,tasks,sysNeed,et0,frost,soaked,rainSoon,heat,hotDays,tmax};
@@ -667,6 +672,8 @@ function zoneNotes(z){
     if(est)o.push(['','Die Laufzeit beruht auf einem Schätzwert für diese Bewässerung. Mit dem Eimertest wird sie genauer.']);
   }
   if(z.sy&&!z.assumed&&z.cover<.8)o.push(['warn',`Nur ${Math.round(z.cover*100)} % dieses Bereichs sind im Plan durch die Bewässerung abgedeckt. Giesse den Rest von Hand.`]);
+  if(z.parts)o.push(['','Diesen Bereich giessen mehrere Bewässerungen, jede mit eigener Laufzeit: '+z.parts.map(pt=>esc(pt.sys.name||IRR_NAMES[pt.sys.type])+' '+Math.round(pt.share*100)+' %'+((z.runs||{})[pt.idx]?' · '+fmtMin(z.runs[pt.idx]):'')).join(' · ').replace(/\.?$/,'.')]);
+  if(z.need&&z.need.l.length&&Math.abs(z.need.f-1)>=.05)o.push(['','Wasserbedarf der Pflanzen berücksichtigt: '+z.need.l.map(([n,f])=>esc(n)+' '+needWord(f)).join(', ')+' → '+(z.need.f>1?'+':'')+Math.round((z.need.f-1)*100)+' % Verbrauch.']);
   z.warns.forEach(w=>o.push(['warn',w]));
   if(z.newPlants)o.push(['','Neu Gepflanztes hat flache Wurzeln: häufiger prüfen.']);
   return o;
@@ -1884,6 +1891,17 @@ const PLIB=[
  ['🪴','Zimmerpflanzen',['Monstera','Ficus','Gummibaum','Birkenfeige','Geigenfeige','Efeutute','Philodendron','Bogenhanf','Zamioculcas','Grünlilie','Einblatt','Orchidee','Kalanchoe','Usambaraveilchen','Weihnachtsstern','Alpenveilchen','Drachenbaum','Yucca-Palme','Goldfruchtpalme','Kentiapalme','Aloe vera','Kakteen (Zimmer)','Sukkulenten (Zimmer)','Calathea','Anthurie','Bromelie','Farn (Zimmer)','Kräuter am Fenster']]];
 // Eigene Pflanzen (S.myPlants) und ausgeblendete (S.plHide) kommen zur Liste dazu
 const plib=()=>{const own=Array.isArray(S.myPlants)?S.myPlants:[],hide=new Set(Array.isArray(S.plHide)?S.plHide:[]);return PLIB.map(([e,g,l],gi)=>[e,g,[...l.filter(n=>!hide.has(n)),...own.filter(o=>o.g===gi).map(o=>o.n)].sort((a,b)=>a.localeCompare(b,'de'))])};
+// Wasserbedarf je Pflanze: Faktor auf den Verbrauch des Bereichs (gering 0,7 · mittel 1 · hoch 1,3)
+const NEED_KW=[['hortensie',1.3],['rhododendron',1.3],['azalee',1.3],['kamelie',1.3],['heidelbeere',1.3],['cranberry',1.3],['tomate',1.3],['gurke',1.3],['zucchetti',1.3],['kürbis',1.3],['sellerie',1.3],['salat',1.2],['spinat',1.2],['rucola',1.2],['kohl',1.2],['lauch',1.2],['bohne',1.15],['erdbeere',1.2],['melone',1.3],['funkie',1.3],['farn',1.3],['dahlie',1.2],['fuchsie',1.3],['lieschen',1.3],['engelstrompete',1.4],['bambus',1.3],['birke',1.2],['erle',1.3],['weide',1.3],['pappel',1.2],['mammutbaum',1.2],['johannisbeere',1.15],['himbeere',1.15],['brombeere',1.1],['kiwi',1.2],['weinrebe',.8],['pfingstrose',1.1],['phlox',1.2],['rittersporn',1.2],['astern',1.1],['petunie',1.2],['geranie',.9],['monstera',1.1],['calathea',1.2],
+ ['lavendel',.6],['rosmarin',.6],['thymian',.6],['salbei',.65],['oregano',.65],['majoran',.7],['fetthenne',.5],['sedum',.5],['yucca',.5],['agave',.4],['kakte',.35],['sukkulent',.4],['aloe',.45],['olive',.6],['ginster',.6],['sommerflieder',.7],['schmetterlingsflieder',.7],['perückenstrauch',.6],['kugeldistel',.5],['edeldistel',.5],['federgras',.6],['blauschwingel',.6],['lampenputzergras',.8],['föhre',.7],['kiefer',.7],['arve',.75],['wacholder',.6],['robinie',.7],['ginkgo',.8],['eibe',.8],['feldahorn',.8],['zürgelbaum',.7],['götterbaum',.7],['feige',.8],['bougainvillea',.8],['oleander',.9],['steinkraut',.65],['blaukissen',.65],['polsterphlox',.7],['schafgarbe',.7],['katzenminze',.7],['mohn',.7],['prachtkerze',.7],['gaura',.7],['bartblume',.7],['zierlauch',.7],['tulpe',.7],['narzisse',.7],['krokus',.7],['bogenhanf',.4],['zamioculcas',.4],['palme',.9],['mispel',.85],['zeder',.75],['douglasie',.8],['sanddorn',.6],['felsenbirne',.85],['berberitze',.8],['liguster',.9],['thuja',1.1],['lebensbaum',1.1],['kirschlorbeer',1],['buchs',.9]];
+const NEED_G=[1,1.1,1,.85,1,1.05,1.15,1,1,1.1,1.2,.75,.9,1.2,.8,1.1,1];
+const NEED_T={low:['gering',.7],mid:['mittel',1],high:['hoch',1.3]};
+function needOf(name,o){if(o&&NEED_T[o])return NEED_T[o][1];const t=String(name||'').toLowerCase();for(const [w,f] of NEED_KW)if(t.includes(w))return f;const g=plibGroup(name);return g>=0?NEED_G[g]:1}
+const needWord=f=>f>=1.15?'hoch':f<=.8?'gering':'mittel';
+// Pflanzen eines Bereichs: im Plan gesetzt oder beim Bereich benannt
+function areaNeed(k){const here=S.plants.filter(p=>plantZone(p)===k),nm=String(((S.zones[S.zi].info||{})[k]||{}).names||'').split(/,\s*/).filter(Boolean).filter(n=>!here.some(p=>p.name===n));
+  const l=[...here.map(p=>[p.name,needOf(p.name,p.need)]),...nm.map(n=>[n,needOf(n)])].filter(([n])=>n&&n!=='Baum'&&n!=='Pflanze');if(!l.length)return {f:1,l};
+  const f=Math.max(.6,Math.min(1.4,l.reduce((x,[,v])=>x+v,0)/l.length));return {f,l}}
 const plibGroup=n=>{const t=String(n).trim().toLowerCase(),L=plib();for(let gi=0;gi<L.length;gi++)if(L[gi][2].some(x=>x.toLowerCase()===t))return gi;return -1};
 const ptrees=()=>plib().filter(g=>g[0]==='🌳').flatMap(g=>g[2]);
 const TREE_D={Linde:12,Buche:12,Ahorn:10,Kugelahorn:4,'Japanischer Ahorn':3,Birke:7,Eiche:14,Kastanie:12,Walnuss:12,Apfelbaum:5,Birnbaum:5,Kirschbaum:6,Zwetschgenbaum:5,Aprikosenbaum:4,Pfirsichbaum:4,Quitte:4,Zierkirsche:5,Magnolie:5,Felsenbirne:4,Tanne:6,Fichte:6,'Föhre':7,'Lärche':7,Eibe:4,Winterlinde:12,Rotbuche:12,Blutbuche:12,'Hainbuche (Baum)':8,Bergahorn:12,Spitzahorn:10,'Feldahorn (Baum)':7,'Fächerahorn':3,'Hängebirke':7,Stieleiche:14,Roteiche:12,Rosskastanie:12,Edelkastanie:10,Esche:12,Erle:8,Weide:8,Trauerweide:10,Pappel:10,Platane:14,Robinie:10,Kugelrobinie:4,Gleditschie:8,Tulpenbaum:10,Ginkgo:7,Amberbaum:8,'Trompetenbaum':8,'Kugel-Trompetenbaum':4,'Vogelbeere (Eberesche)':5,Mehlbeere:6,Elsbeere:8,Hopfenbuche:7,Ulme:10,'Zürgelbaum':8,Blauglockenbaum:8,'Götterbaum':10,'Säulenapfel':1,Sauerkirsche:4,Pflaumenbaum:5,Mirabelle:5,Reneklode:5,Nektarine:4,Mispel:4,'Nashi-Birne':4,Maulbeerbaum:6,Kaki:4,'Haselnuss (Baum)':4,'Holunder (Baum)':4,Zierapfel:4,Sternmagnolie:3,'Zierpflaume (Blutpflaume)':5,Rotdorn:5,Weissdorn:5,Judasbaum:5,Kornelkirsche:4,'Blumen-Hartriegel':4,Goldregen:4,Schnurbaum:8,Essigbaum:4,'Seidenbaum (Albizie)':6,'Kugel-Zierkirsche':3,'Hängekirsche':4,'Lederhülsenbaum':8,Weisstanne:7,Nordmanntanne:5,Koreatanne:3,Blaufichte:5,'Serbische Fichte':3,'Föhre (Waldkiefer)':7,'Schwarzföhre':7,'Bergföhre':3,'Arve (Zirbelkiefer)':5,'Weymouthskiefer':8,Douglasie:7,'Eibe (Baum)':5,'Lebensbaum (Baum)':3,Scheinzypresse:3,Zeder:10,Mammutbaum:8,Urweltmammutbaum:6,'Wacholder (Säule)':1};
@@ -2081,6 +2099,7 @@ const SHEETS={
     i=plantIdx(i);const neu=i==='new',p=neu?plantDraft:S.plants[+i];if(!p)return null;const ks=watered(),cur=String(p.z||'').includes('~')?p.z:K(S.zi,p.z);
     return [neu?'Pflanze eintragen':esc(p.name),`<div class="row">${field('Name',inp('plName',p.name,`type="text" maxlength="40" autocomplete="off" placeholder="${PH[p.kind]||'z. B. Rose'}"`),'plName')}${field('Art',`<select id="plKind" data-phk="1">${KINDS.map(([v,t])=>`<option value="${v}"${p.kind===v?' selected':''}>${v} ${t}</option>`).join('')}</select>`,'plKind')}</div>
     ${p.r==null&&ks.length?`<div class="row" style="margin-top:10px">${field('Bereich',`<select id="plZone">${ks.map(k=>`<option value="${k}"${cur===k?' selected':''}>${kName(k)}</option>`).join('')}</select>`,'plZone')}</div>`:''}
+    <div style="margin-top:10px">${field('Wasserbedarf',`<select id="plNeed"><option value="">Automatisch: ${needWord(needOf(p.name))}</option>${Object.entries(NEED_T).map(([v,[t]])=>`<option value="${v}"${p.need===v?' selected':''}>${t[0].toUpperCase()+t.slice(1)}</option>`).join('')}</select>`,'plNeed')}</div><p class="hint" style="margin:4px 4px 0">Die App rechnet damit: Pflanzen mit hohem Bedarf (z. B. Hortensien, Gemüse) bekommen mehr Wasser, genügsame (z. B. Lavendel, Kiefer) weniger.</p>
     ${`<div id="plSpW"${p.kind==='🌳'?'':' hidden'}><div class="row" style="margin-top:10px">${field('Baumart',`<select id="plSp" data-tsp="1">${(()=>{const on=ptrees().includes(p.name);return `<option value=""${on?'':' selected'}>${on?'Andere':'Bitte wählen …'}</option>`+plib().filter(g=>g[0]==='🌳').map(g=>`<optgroup label="${g[1]}">${g[2].map(n=>`<option${p.name===n?' selected':''}>${n}</option>`).join('')}</optgroup>`).join('')})()}</select>`,'plSp')}</div><p class="hint" id="plSpH" style="margin:4px 4px 0">${TREE_D[p.name]?'Ausgewachsen hat '+esc(p.name)+' etwa '+TREE_D[p.name]+' m Krone.':'Die Art bestimmt, wie tief die Wurzeln reichen und wie gross die Krone wird.'}</p></div>`}
     ${!neu&&p.kind==='🌳'&&p.r!=null?`<div class="arearow" style="margin-top:10px"><label for="plD">Krone, Durchmesser</label>${numInp('plD',p.d||4,`min="1" max="30" step="0.5" data-treed="${S.zi}~${i}"`)}<span>m</span></div><p class="hint" style="margin:4px 4px 0">Junger Baum etwa 2 m, älterer Obstbaum 4–6 m, grosse Linde oder Buche 10 m und mehr.</p>`:''}
     <label class="checkline" style="margin-top:10px"><input type="checkbox" id="plNew"${p.isNew?' checked':''}> Neu gepflanzt (Anwachsphase 6 Wochen)</label><p class="err" id="plErr" role="alert"></p><div class="stack">${btn(neu?'Hinzufügen':'Speichern','plantSave',i,'primary')}${neu?'':btn('Pflanze entfernen','plantDel',i,'link danger')}</div>`];
@@ -2484,7 +2503,7 @@ const actions={
   plantOnPlan(){tool='plant';plantDraft=null;openPlan('z')},
   plantSave(i){
     i=plantIdx(i);const name=$('plName').value.trim();if(!name){$('plErr').textContent='Bitte gib einen Namen ein.';return}
-    const base=i==='new'?plantDraft:S.plants[+i],p={...base,name,kind:$('plKind').value,isNew:$('plNew').checked};if(p.isNew&&!p.newAt)p.newAt=todayStr();if(!p.isNew)delete p.newAt;
+    const base=i==='new'?plantDraft:S.plants[+i],p={...base,name,kind:$('plKind').value,isNew:$('plNew').checked};{const nv=($('plNeed')||{}).value;if(nv)p.need=nv;else delete p.need}if(p.isNew&&!p.newAt)p.newAt=todayStr();if(!p.isNew)delete p.newAt;
     let to=S.zi;if($('plZone')){const v=$('plZone').value;to=kz(v);p.z=kk(v)}else if(p.z&&String(p.z).includes('~')){to=kz(p.z);p.z=kk(p.z)}
     if(p.r==null&&!p.z){$('plErr').textContent='Lege zuerst einen Bereich an.';return}
     const moved=to!==S.zi;pushUndo();if(i!=='new')S.plants.splice(+i,1);if(moved){S.zi=to;geom()}if(i==='new'||moved)S.plants.push(p);else S.plants.splice(+i,0,p);
