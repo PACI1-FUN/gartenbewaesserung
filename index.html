@@ -1342,7 +1342,7 @@ function vWizard(){
 let locQ='',locList=null,locMsg='';
 function locSearch(){
   const L=S.loc;
-  return `<div class="row" style="flex-wrap:nowrap"><input id="locq" type="text" value="${esc(locQ)}" placeholder="z. B. Vaduz, Zürich, Feldkirch" aria-label="Ort suchen" autocomplete="off" enterkeyhint="search" style="flex:1;min-width:0">${btn('Suchen','locSearch','','secondary narrow')}</div>
+  return `<div class="row" style="flex-wrap:nowrap"><input id="locq" type="text" value="${esc(locQ)}" placeholder="z. B. Baden, Nyon, Ascona" aria-label="Ort suchen" autocomplete="off" enterkeyhint="search" style="flex:1;min-width:0">${btn('Suchen','locSearch','','secondary narrow')}</div>
   <div aria-live="polite">${locMsg?`<p class="hint" style="margin:10px 4px 0">${esc(locMsg)}</p>`:''}</div>${(locList||[]).map((x,i)=>`<button type="button" class="pick" data-action="locPick" data-value="${i}"><span class="e" aria-hidden="true">📍</span><span>${esc(x.name)}</span></button>`).join('')}
   ${L&&!locList?`<button type="button" class="pick on" data-action="noop"><span class="e" aria-hidden="true">📍</span><span>${esc(L.name)}<small>Ausgewählt</small></span></button>`:''}`;
 }
