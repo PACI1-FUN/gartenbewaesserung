@@ -1362,7 +1362,7 @@ function vWizard(){
     if(wiz.part==='size'){
       const g=S.garden,t=Object.entries(S.areas).filter(([k])=>ZONES[k]&&!ZONES[k].room).reduce((x,[,v])=>x+v,0);let w=g.w,l=g.l;
       if(!S.sized&&w===10&&l===12&&t){w=Math.min(100,Math.max(2,Math.round(Math.sqrt(t/1.2))));l=Math.min(100,Math.max(2,Math.round(w*1.2)))}
-      h=`<h1>Wie gross ist ${multi()?'«'+esc(Z.name)+'»':'dein Garten'}? 📐</h1><p class="hint" style="margin:-6px 4px 14px;font-size:15px">Zuerst die Grösse, dann teilst du im Plan die Bereiche auf. Miss die längste Breite und Länge, auch Haus und Wege zählen mit.</p>
+      h=`<h1>Wie gross ist ${multi()?'«'+esc(Z.name)+'»':'dein Garten'}? 📐</h1><p class="hint" style="margin:-6px 4px 14px;font-size:15px">Zuerst die Grösse, dann teilst du im Plan die Bereiche auf. Miss die längste Breite (von links nach rechts) und Länge (von oben nach unten), auch Haus und Wege zählen mit.</p>
       <div class="row">${field('Breite in m',numInp('gw',w,'min="2" max="100" step="0.5" data-gsz="1"'),'gw')}${field('Länge in m',numInp('gl',l,'min="2" max="100" step="0.5" data-gsz="1"'),'gl')}</div>
       <div class="arearow" style="margin-top:12px;font-weight:800"><span style="flex:1">Fläche des Plans</span><span id="gArea">${m2(w*l)}</span></div>
       ${wsaRows()}
@@ -1697,7 +1697,7 @@ function sizeGrid(){
   const w=Math.min(window.innerWidth,760)-24,h=Math.max(300,window.innerHeight-(activeSystems().length?384:316));
   const cs=Math.max(8,Math.min(Math.floor((w-GC+1)/GC),Math.floor((h-GR+1)/GR),34));
   CS=cs;e.style.setProperty('--cs',cs+'px');e.style.gridTemplateColumns=`repeat(${GC},${cs}px)`;
-  const t=$('tplImg');if(t)Object.assign(t.style,{left:g.ox*(cs+1)+'px',top:g.oy*(cs+1)+'px',width:g.gcols*(cs+1)-1+'px',height:g.grows*(cs+1)-1+'px'});
+  const t=$('tplImg');if(t)Object.assign(t.style,{objectFit:planCut?'fill':'contain',left:g.ox*(cs+1)+'px',top:g.oy*(cs+1)+'px',width:g.gcols*(cs+1)-1+'px',height:g.grows*(cs+1)-1+'px'});
 }
 function styleCell(d,i,g){
   d.className='cell';d.style.background='';d.textContent='';
@@ -2021,7 +2021,7 @@ const SHEETS={
     return ['Wo ist dein Garten auf dem Plan? ✂️',`<p class="hint" style="margin-top:0">Auf einem gescannten Plan ist oft nur ein Teil der Seite Garten. <b>1.</b> Zieh mit dem Finger ein Rechteck um den Garten. <b>2.</b> Trag ein, wie breit und lang dieser Ausschnitt in Wirklichkeit ist.</p>
     <div id="cropBox" style="position:relative;touch-action:none;user-select:none;border-radius:12px;overflow:hidden;box-shadow:var(--shadow);cursor:crosshair"><img id="cropImg" src="${planOrig}" alt="Hochgeladener Plan" style="display:block;width:100%;pointer-events:none" onload="cropDraw();cropLen()"><div id="cropRect" hidden style="position:absolute;border:3px solid var(--accent);background:color-mix(in srgb,var(--accent) 15%,transparent);box-shadow:0 0 0 9999px rgba(0,0,0,.35);pointer-events:none"></div></div>
     <p class="hint" style="margin:6px 4px 0">${btn('Ganzes Bild verwenden','cropAll','','link')}</p>
-    <h3>Masse des markierten Ausschnitts</h3><div class="row">${field('Breite (m)',numInp('crW',g.w||'','min="1" max="500" step="0.5" data-crw="1"'),'crW')}${field('Länge (m)',numInp('crL',g.l||'','min="1" max="500" step="0.5" data-crl="1"'),'crL')}</div>
+    <h3>Masse des markierten Ausschnitts</h3><div class="row">${field('Breite (m), links → rechts',numInp('crW',g.w||'','min="1" max="500" step="0.5" data-crw="1"'),'crW')}${field('Länge (m), oben → unten',numInp('crL',g.l||'','min="1" max="500" step="0.5" data-crl="1"'),'crL')}</div>
     <p class="hint" id="crHint" style="margin:6px 4px 0">Gib die Breite ein, die Länge rechnet die App aus dem Ausschnitt.</p><p class="hint" style="margin:4px 4px 0">Die Masse stehen oft auf dem Plan oder im Grundbuchplan. Schätzen genügt: ein grosser Schritt ist etwa 1 m.</p>
     <p class="err" id="cropErr" role="alert"></p><div class="stack">${btn('Ausschnitt übernehmen','cropSave','','primary')}${btn('Abbrechen','closeSheet','','link')}</div>`]},
   bucket(v){
@@ -2082,11 +2082,13 @@ function busyHTML(){return `<div role="status">${busy?`<p class="note">${esc(bus
 function setBusy(t){busy=t;if(sheet)drawSheet()}
 
 /* Einlesen */
-let fileFor='plan',planOrig='',cropR=null,cropBack='';
+let planCut=false,fileFor='plan',planOrig='',cropR=null,cropBack='';
 // Ausschnitt: Rechteck um den Garten ziehen, dann die echten Masse eintragen
 function cropAspect(){const im=$('cropImg');if(!im||!im.naturalWidth)return null;const r=cropR||{x0:0,y0:0,x1:1,y1:1};return ((r.y1-r.y0)*im.naturalHeight)/((r.x1-r.x0)*im.naturalWidth)}
 function cropDraw(){const b=$('cropRect');if(!b)return;const r=cropR;if(!r){b.hidden=true;return}b.hidden=false;Object.assign(b.style,{left:r.x0*100+'%',top:r.y0*100+'%',width:(r.x1-r.x0)*100+'%',height:(r.y1-r.y0)*100+'%'});cropLen()}
-function cropLen(){const w=num(($('crW')||{}).value),a=cropAspect(),l=$('crL'),h=$('crHint');if(!a)return;if(l&&!l.dataset.u&&w)l.value=Math.round(w*a*2)/2;if(h)h.textContent=w?'Aus dem markierten Ausschnitt ergibt sich eine Länge von etwa '+fmtN(Math.round(w*a*2)/2)+' m.':'Gib die Breite ein, die Länge rechnet die App aus dem Ausschnitt.'}
+function cropMis(w,l){const a=cropAspect();if(!a||!w||!l)return 0;const r=(l/w)/a;return r>1.5||r<.67?(Math.abs(Math.log((w/l)/a))<Math.abs(Math.log(r))?2:1):0}
+function cropLen(){const w=num(($('crW')||{}).value),a=cropAspect(),l=$('crL'),h=$('crHint');if(!a)return;if(l&&!l.dataset.u&&w)l.value=Math.round(w*a*2)/2;if(!h)return;const L=num(l&&l.value),m=cropMis(w,L);
+  h.innerHTML=m?`⚠️ <b>Das passt nicht zur Form des Ausschnitts.</b> Er ist ${a<1?'breiter als hoch':'höher als breit'}: Breite heisst von links nach rechts, Länge von oben nach unten.${m===2?' '+btn('Meinst du '+fmtN(L)+' × '+fmtN(w)+' m? Tauschen','cropSwap','','link'):' Bei '+fmtN(w)+' m Breite wären es etwa '+fmtN(Math.round(w*a*2)/2)+' m Länge.'}`:w?'Aus dem markierten Ausschnitt ergibt sich eine Länge von etwa '+fmtN(Math.round(w*a*2)/2)+' m.':'Gib die Breite ein, die Länge rechnet die App aus dem Ausschnitt.';h.classList.toggle('err',!!m)}
 document.addEventListener('pointerdown',e=>{const box=e.target.closest&&e.target.closest('#cropBox');if(!box)return;e.preventDefault();const rc=box.getBoundingClientRect(),pt=ev=>[Math.min(1,Math.max(0,(ev.clientX-rc.left)/rc.width)),Math.min(1,Math.max(0,(ev.clientY-rc.top)/rc.height))],[sx,sy]=pt(e);
   const mv=ev=>{const [x,y]=pt(ev);cropR={x0:Math.min(sx,x),y0:Math.min(sy,y),x1:Math.max(sx,x),y1:Math.max(sy,y)};cropDraw()},up=ev=>{document.removeEventListener('pointermove',mv);document.removeEventListener('pointerup',up);if(cropR&&(cropR.x1-cropR.x0<.03||cropR.y1-cropR.y0<.03)){cropR=null;cropDraw()}};
   document.addEventListener('pointermove',mv);document.addEventListener('pointerup',up)});
@@ -2107,7 +2109,7 @@ async function readFile(f,kind){
 }
 async function useMaterial(mat,label,kind){
   const img=mat.blobs.length?await blobToURL(mat.blobs[0]):'';let n=null;
-  if(kind==='tpl'){if(!img){toast('Darin war kein Bild zu finden. Nimm bitte ein Bild (PNG oder JPG) oder ein PDF mit dem Plan.');return}planOrig=img;cropR=null;cropBack=view;openSheet('crop');return}
+  if(kind==='tpl'){if(!img){toast('Darin war kein Bild zu finden. Nimm bitte ein Bild (PNG oder JPG) oder ein PDF mit dem Plan.');return}planOrig=img;planCut=false;cropR=null;cropBack=view;openSheet('crop');return}
   if(canAI()){setBusy('Wird ausgewertet … Das kann bis zu einer Minute dauern.');try{n=await(kind==='irr'?aiIrr:aiExtract)(mat.blobs,mat.text)}catch(e){n=null}}
   if(kind==='irr'){
     if(!n||!Array.isArray(n.systems)||!n.systems.length){const l=sysFromLegacy(parseText(mat.text).irr);n=l?{systems:[l],grid:null}:null}
@@ -2367,10 +2369,12 @@ const actions={
   },
   headOpen(v){const [zi,j]=v.split('|').map(Number),h=(S.zones[zi].heads||[])[j];if(!h)return;S.zi=zi;geom();closeSheet();openPlan('i');headDraft={j,r:h.r,c:h.c,sel:'s:'+(h.s-1),reach:h.reach||null,reachU:false,n:h.n||'',model:h.model||''};openSheet('headNew')},
   zbCopy(v){const [i,zi,k,x]=v.split('|'),s=S.systems[+i];if(!s)return;s.zb=s.zb||{};s.zb[zi]=s.zb[zi]||{};s.zb[zi][k]=+x;save();render();drawSheet();toast('Übernommen')},
+  cropSwap(){const w=$('crW'),l=$('crL');if(!w||!l)return;const x=w.value;w.value=l.value;l.value=x;l.dataset.u='1';const er=$('cropErr');if(er){er.textContent='';delete er.dataset.ok}cropLen()},
   cropAll(){cropR={x0:0,y0:0,x1:1,y1:1};cropDraw()},
   async cropSave(){const w=clampN(($('crW')||{}).value,1,500),l=clampN(($('crL')||{}).value,1,500);if(!w||!l){$('cropErr').textContent='Bitte Breite und Länge des Ausschnitts angeben (1 bis 500 m).';return}
+    if(cropMis(w,l)&&!$('cropErr').dataset.ok){$('cropErr').dataset.ok='1';$('cropErr').textContent='Breite und Länge passen nicht zur Form des Ausschnitts (siehe oben). Tausche sie oder tippe nochmals «Ausschnitt übernehmen», wenn die Masse stimmen.';return}
     let img;try{img=await cropMake()}catch(e){$('cropErr').textContent='Der Ausschnitt liess sich nicht erstellen. Versuch es mit einem Bild (JPG oder PNG).';return}
-    const snap=snapshotSheet();planImg=img;tplOn=true;S.garden.w=w;S.garden.l=l;S.garden.format='rect';sizeFmt='rect';S.sized=true;reflow(snap);save();closeSheet();
+    const snap=snapshotSheet();planImg=img;planCut=true;tplOn=true;S.garden.w=w;S.garden.l=l;S.garden.format='rect';sizeFmt='rect';S.sized=true;reflow(snap);save();closeSheet();
     if(view==='wiz'){render(true);toast('Ausschnitt übernommen: '+fmtN(w)+' × '+fmtN(l)+' m')}else{openPlan(planMode||'z');toast('Zeichne die Bereiche auf deinem Plan nach.')}},
   cropAgain(){if(!planOrig){fileFor='tpl';$('fileIn').click();return}cropR=null;openSheet('crop')},
   headMv(j){headMove=+j;headDraft=null;closeSheet();toast('Tippe im Plan auf den neuen Platz des Regners')},
@@ -2484,7 +2488,7 @@ let sizeFmt=null;
 const checkWx=f=>({f24:f.f24||0,f23:f.f23||0,f47:f.f47||0,tmax:f.tmax,tmin:f.tmin,wind:f.wind||0,at:f.at||'',man:!!f.man});
 function guessPlantZone(kind){const all=watered(),here=all.filter(k=>kz(k)===S.zi),ks=here.length?here.concat(all.filter(k=>kz(k)!==S.zi)):all,w={'🌳':['tree'],'🌿':['shrub'],'🌸':['bed','dry'],'🥕':['veg','bed'],'🌱':['veg','bed'],'🪴':['pot','bed']}[kind]||[];for(const b of w){const f=ks.find(k=>kk(k)===b);if(f)return f}return ks[0]}
 document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-action]');if(b&&!b.disabled)actions[b.dataset.action](b.dataset.value||'',b)});
-document.addEventListener('input',e=>{const d=e.target.dataset;if(d.crw)cropLen();if(d.crl)e.target.dataset.u='1';if(d.roomn){const [pre,i]=d.roomn.split('|'),l=pre==='w'?wiz.rooms:zrooms;if(l&&l[+i])l[+i].n=e.target.value}if(d.pick){const pk=sheet?zpicks:wiz.picks;if(d.pick==='lawnS'){lawnShift(pk,num(e.target.value)-num(pk.lawnS));const l=$('ar_lawn');if(l&&pk.lawn!=null)l.value=pk.lawn}pk[d.pick]=e.target.value;const ps=$('pickSum');if(ps)ps.textContent=pickSum(pk)}if(d.gsz){const w=num(($('gw')||{}).value),l=num(($('gl')||{}).value),a=$('gArea');if(a)a.textContent=w&&l?m2(w*l):'–';const c=$('gCmp');if(c&&w&&l)c.textContent=sizeCmp(w*l,$('waSum')?wsaTotal():Object.entries(S.areas).filter(([k])=>ZONES[k]&&!ZONES[k].room).reduce((x,[,v])=>x+v,0))}if(d.wsa){const k=d.wsa,v=num(e.target.value);if(k==='lawnS'){const l=$('wa_lawn');if(l){l.value=Math.max(1,Math.round((num(l.value)-(v-num(d.prev)))*10)/10)}}d.prev=v;const ws=$('waSum');if(ws)ws.textContent=m2(wsaTotal());const w=num(($('gw')||{}).value),l=num(($('gl')||{}).value),c=$('gCmp');if(c&&w&&l)c.textContent=sizeCmp(w*l,wsaTotal())}if(d.wzname&&wiz)wiz.names[+d.wzname]=e.target.value});
+document.addEventListener('input',e=>{const d=e.target.dataset;if(d.crw)cropLen();if(d.crl){e.target.dataset.u='1';cropLen()}if(d.roomn){const [pre,i]=d.roomn.split('|'),l=pre==='w'?wiz.rooms:zrooms;if(l&&l[+i])l[+i].n=e.target.value}if(d.pick){const pk=sheet?zpicks:wiz.picks;if(d.pick==='lawnS'){lawnShift(pk,num(e.target.value)-num(pk.lawnS));const l=$('ar_lawn');if(l&&pk.lawn!=null)l.value=pk.lawn}pk[d.pick]=e.target.value;const ps=$('pickSum');if(ps)ps.textContent=pickSum(pk)}if(d.gsz){const w=num(($('gw')||{}).value),l=num(($('gl')||{}).value),a=$('gArea');if(a)a.textContent=w&&l?m2(w*l):'–';const c=$('gCmp');if(c&&w&&l)c.textContent=sizeCmp(w*l,$('waSum')?wsaTotal():Object.entries(S.areas).filter(([k])=>ZONES[k]&&!ZONES[k].room).reduce((x,[,v])=>x+v,0))}if(d.wsa){const k=d.wsa,v=num(e.target.value);if(k==='lawnS'){const l=$('wa_lawn');if(l){l.value=Math.max(1,Math.round((num(l.value)-(v-num(d.prev)))*10)/10)}}d.prev=v;const ws=$('waSum');if(ws)ws.textContent=m2(wsaTotal());const w=num(($('gw')||{}).value),l=num(($('gl')||{}).value),c=$('gCmp');if(c&&w&&l)c.textContent=sizeCmp(w*l,wsaTotal())}if(d.wzname&&wiz)wiz.names[+d.wzname]=e.target.value});
 document.addEventListener('change',e=>{
   const t=e.target,d=t.dataset;
   if(d.hdn&&headDraft)headDraft.n=t.value.trim();if(d.hdm&&headDraft)headDraft.model=t.value.trim();
@@ -2507,7 +2511,7 @@ document.addEventListener('change',e=>{
     if(dm.l&&dm.w){const a=Math.min(10000,Math.max(.1,Math.round(dm.l*dm.w*10)/10));S.areas[k]=a;(S.areaOk=S.areaOk||{})[k]=true;const z=$('zArea');if(z)z.value=Math.round(a);toast('Fläche: '+m2(a))}
     save();refresh();
   }
-  if(d.crw)cropLen();if(d.crl)t.dataset.u='1';
+  if(d.crw||d.crl)cropLen();
   if(d.zb){const [i,zi,k]=d.zb.split('|'),s=S.systems[+i];if(!s)return;const v=t.value===''?null:clampN(t.value,+t.min,+t.max);if(t.value!==''&&v===null){toast(`Bitte einen Wert zwischen ${t.min} und ${t.max} eintragen.`);return}s.zb=s.zb||{};s.zb[zi]=s.zb[zi]||{};s.zb[zi][k]=v;save();render();drawSheet();return}
   if(d.sys){
     const [i,k]=d.sys.split(':'),s=S.systems[+i];if(!s)return;
