@@ -1557,9 +1557,9 @@ function vPlan(){
   ${sys.length?`<div style="margin:6px 0">${seg('planMode',[['z','Bereiche'],['i','Bewässerung']],planMode)}</div>`:''}
   ${!i&&planPre&&S.cells.some(c=>c===planPre)?'':wNote}<div class="chips scroll" role="group" aria-label="Was zeichnest du?">${tools}</div>
   ${!i&&planPre&&S.cells.some(c=>c===planPre)?`<p class="note" style="margin:0 0 8px">${inW?`<b>${i?'Letzter Schritt: Bewässerung':'Schritt: Bereiche und Pflanzen'}</b><br>`:''}Übernommen: <b>${ZONES[planPre].n}</b> füllt die Fläche, die übrigen Bereiche liegen unten als Streifen. Male sie an die richtige Stelle, Bäume mit «🌳 Baum setzen». ${btn('Vorbelegung aufheben','planClear','pre','link')}</p>`:''}
-  <p class="hint" style="text-align:center;margin:0 0 8px">${hint} Masse: ${S.garden.w} × ${S.garden.l} m, ändern mit «📐 Masse». Ein Feld ist etwa ${String(g.cm).replace('.',',')} m breit.</p>
+  <p class="hint" style="text-align:center;margin:0 0 8px">${hint} Ein Feld ist etwa ${String(g.cm).replace('.',',')} m breit.</p>
   <div class="gridbox">${planImg&&tplOn?`<img id="tplImg" src="${planImg}" alt="">`:''}<div id="grid" class="pgrid ${planImg&&tplOn?'tpl':''}"></div></div>
-  <div class="plan-tools"><button type="button" class="chip" data-action="undo" id="undoBtn">↶ Rückgängig</button>${i?'':btn('📐 Masse','sheet','size:'+S.zi,'chip')+btn('🗑️ Leeren','planClear','all','chip')}${btn('📐 Masse','sheet','size','chip')}${planImg?chip(tplOn,'tpl','','🖼️ Vorlage'):''}</div>
+  <div class="plan-tools"><button type="button" class="chip" data-action="undo" id="undoBtn">↶ Rückgängig</button>${i?'':btn('📐 '+fmtN(S.garden.w)+' × '+fmtN(S.garden.l)+' m','sheet','size:'+S.zi,'chip')+btn('🗑️ Leeren','planClear','all','chip')}${planImg?chip(tplOn,'tpl','','🖼️ Vorlage'):''}</div>
   <p class="hint" id="areas" style="text-align:center;margin-bottom:12px" aria-live="polite"></p>${i?'':planGiven()}${btn(inW?(!i&&wzs.length?'Weiter: Bewässerung einzeichnen':'Weiter'):'Fertig','planDone','','primary')}</div>`;
 }
 // Im Plan: die beim Einrichten angegebenen Flächen (Richtwerte) zeigen und änderbar machen
