@@ -269,6 +269,10 @@ details.more summary::-webkit-details-marker { display: none; } details.more sum
 .cell { width: var(--cs); height: var(--cs); background: var(--card); font-size: calc(var(--cs) * .7); display: flex; align-items: center; justify-content: center; line-height: 1; overflow: hidden; }
 .tpl .cell { background: transparent; box-shadow: inset 0 0 0 .5px rgba(0,0,0,.25); }
 .cell.out { background: var(--chip) !important; box-shadow: none; }
+.ov { position: absolute; border-radius: 50%; pointer-events: none; box-sizing: border-box; }
+.ov.crown { border: 2px solid #2f6b3a; background: rgba(76,140,74,.22); }
+.ov.reach { border: 2px dashed; }
+.dot.head { width: 100%; height: 100%; font-size: calc(var(--cs) * .6); box-shadow: 0 0 0 2px #fff; }
 .dot { width: 76%; height: 76%; border-radius: 50%; color: #fff; font-size: calc(var(--cs) * .55); font-weight: 800; display: flex; align-items: center; justify-content: center; }
 .plan-tools { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin-bottom: 8px; }
 .plan .chip:disabled { opacity: .4; }
@@ -377,7 +381,7 @@ function freshState(){return {zones:[mkZone('Garten','out')],zi:0,loc:null,syste
 /* Zonen: getrennte Gartenteile (vor/hinter dem Haus, im Haus). Jede Zone hat eigene Bereiche (Rasen, Beet …), einen eigenen Plan und eigenen Boden.
    S.garden, S.cells, S.plants usw. zeigen immer auf die gewählte Zone S.zi. Bereiche über alle Zonen heissen «Zonennummer~Art», z. B. 1~lawn. */
 const ZP=['garden','cells','icells','plants','areas','areaOk','dims','sized','soilSet'];
-function mkZone(name,kind,g){return {name,kind,garden:{w:10,l:12,soil:'loam',sun:'1',format:'a4p',...(g||{})},cells:[],icells:[],plants:[],areas:{},areaOk:{},dims:{},rooms:{},ack:{}}}
+function mkZone(name,kind,g){return {name,kind,garden:{w:10,l:12,soil:'loam',sun:'1',format:'a4p',...(g||{})},cells:[],icells:[],plants:[],areas:{},areaOk:{},dims:{},rooms:{},ack:{},info:{},heads:[]}}
 function bindS(){ZP.forEach(p=>Object.defineProperty(S,p,{configurable:true,enumerable:false,get(){return S.zones[S.zi][p]},set(v){S.zones[S.zi][p]=v}}))}
 function withZone(i,fn){const o=S.zi;if(i===o)return fn();S.zi=i;geom();try{return fn()}finally{S.zi=o;geom()}}
 const kk=key=>String(key).split('~').pop();
@@ -452,7 +456,7 @@ function migrateZones(){
 }
 function normalizeState(){
   migrateZones();if(!(S.zi>=0&&S.zi<S.zones.length))S.zi=0;if(S.loc===undefined)S.loc=null;bindS();
-  const keep=S.zi;S.zones.forEach((z,i)=>{S.zi=i;if(!z.name)z.name='Zone '+(i+1);if(z.kind!=='in')z.kind='out';if(!z.garden)z.garden={w:10,l:12};['areas','areaOk','dims','rooms','ack'].forEach(p=>{if(!z[p]||typeof z[p]!=='object')z[p]={}});normZone()});S.zi=keep;geom();
+  const keep=S.zi;S.zones.forEach((z,i)=>{S.zi=i;if(!z.name)z.name='Zone '+(i+1);if(z.kind!=='in')z.kind='out';if(!z.garden)z.garden={w:10,l:12};['areas','areaOk','dims','rooms','ack','info'].forEach(p=>{if(!z[p]||typeof z[p]!=='object')z[p]={}});if(!Array.isArray(z.heads))z.heads=[];normZone()});S.zi=keep;geom();
   if(!Array.isArray(S.systems)){
     S.systems=[];
     const I=S.irr;
@@ -487,7 +491,7 @@ function plantAt(i){return S.plants.find(p=>p.r*GC+p.c===i)}
 function normSys(o){
   if(!o||!SYS_TYPES.includes(o.type))return null;
   const t=v=>v===null||v===undefined||v===''?null:v;
-  return {name:String(o.name||'').slice(0,40),type:o.type,
+  return {name:String(o.name||'').slice(0,40),type:o.type,model:String(o.model||'').slice(0,40),reach:clampN(t(o.reach),1,30),
     ctrl:['none','timer','rain','smart'].includes(o.ctrl)?o.ctrl:'none',
     nzones:clampN(o.nzones,1,12)||1,bucket:clampN(t(o.bucket),1,600),covered:clampN(t(o.covered),1,5000),rate:clampN(t(o.rate),.5,60),
     days:clampN(t(o.days),0,7),mins:clampN(t(o.mins),0,240),start:/^\d{1,2}:\d{2}$/.test(String(o.start||''))?o.start:'',
@@ -547,7 +551,7 @@ function compute(inp){
   const dormant=out&&(month>=10||month<=1||tmax<5);
   const fixedPipes=systems.some(s=>s.type==='pop'||s.type==='drip');
   const alerts=[];
-  if(frost)alerts.push(['bad','<b>Frostgefahr (Tiefstwert '+tmin+' °C):</b> nicht giessen. '+(fixedPipes?'Fest verlegte Leitungen und Ventile entleeren (Ablasshahn bzw. Entwässerungsventil öffnen), damit nichts platzt.':'Schläuche und Aussenhahn entleeren.')]);
+  if(frost)alerts.push(['bad','<b>Frostgefahr (Tiefstwert '+fmtN(tmin)+' °C):</b> nicht giessen. '+(fixedPipes?'Fest verlegte Leitungen und Ventile entleeren (Ablasshahn bzw. Entwässerungsventil öffnen), damit nichts platzt.':'Schläuche und Aussenhahn entleeren.')]);
   if(soaked)alerts.push(['','<b>In den letzten 24 Std. fielen '+r24+' mm:</b> Der Boden ist gut versorgt, heute pausieren.']);
   if(rainSoon&&!soaked)alerts.push(['','<b>Bald '+f24+' mm Regen erwartet:</b> lieber noch abwarten.']);
   if(out&&wind>=25)alerts.push(['warn','<b>Starker Wind ('+wind+' km/h):</b> Regner verteilen ungleichmässig, viel Wasser verdunstet. Besser bei Windstille früh am Morgen giessen.']);
@@ -568,9 +572,10 @@ function compute(inp){
     const d0=hasS?Math.max(0,root*10*(soil.fc-th)/100):FINGER[st].f*raw;
     const src=hasS?'Messgerät '+th+' %':FINGER[st].t;
     const wet=hasS?th>=soil.fc-1:st===5;
-    const kc=z.kc,et0=e0,proj=Math.max(0,d0+kc*et0*3-effF),trigger=z.trig*raw;
+    const lt=(k==='lawn'||k==='lawnS')?lawnT(k):null,kc=z.kc*(lt?lt[2]:1),et0=e0,proj=Math.max(0,d0+kc*et0*3-effF),trigger=z.trig*raw;
     const warns=[];
     let status,reason,mm=0;
+    if(lt&&lt[0]==='neu')warns.push('Neuer Rasen: bis er angewachsen ist, täglich kurz giessen, damit die oberste Schicht feucht bleibt.');
     if(!inside&&!hasS&&st<=2&&r24>=10)warns.push('Der Boden ist als trocken gemeldet, obwohl gestern '+r24+' mm fielen. Wiederhole die Fingerprobe etwas tiefer: Bei verkrusteter Oberfläche fliesst Regen ab.');
     if(!hasS&&st===5&&lastirr<=1)warns.push('Der Boden ist nass und es wurde kürzlich gegossen. Gib künftig weniger Wasser, sonst droht Staunässe.');
     if(wet){status='stop';reason='Der Boden ist bereits nass. Noch mehr Wasser schadet jetzt (Wurzelfäule, Pilze).'}
@@ -600,6 +605,10 @@ function compute(inp){
     g.forEach(z=>{z.run=dom.mins;z.dom=z===dom});
     tasks.push({key:'s:'+i,title:dom.sy.name||IRR_NAMES[dom.sy.type],line:fmtMin(dom.mins)+' laufen lassen',emoji:SYS_EMOJI[dom.sy.type],tone:dom.sy.type==='drip'?'leaf':'sky',zone:dom.k});
   });
+  // Im Betrieb: Was die Bewässerung nicht schafft, wird als eigene Aufgabe angezeigt
+  zr.forEach(z=>{if(z.status!=='go'||!z.mins||!z.run)return;
+    const got=z.run/60*z.rate*z.cover,miss=Math.round((z.mm-got)*z.area);
+    if(z.mm>got*1.2&&miss>=2)tasks.push({key:'x:'+z.k,title:kName(z.k)+' nachgiessen',line:(z.cover<.8?Math.round(z.cover*100)+' % abgedeckt':'Braucht mehr als die Bewässerung bringt')+' · von Hand '+cans(miss),emoji:'🪣',tone:'sun',zone:z.k})});
   zr.forEach(z=>{if(z.status==='go'&&!z.mins)tasks.push({key:'z:'+z.k,title:kName(z.k),line:'Von Hand · '+cans(z.litres),emoji:'🪣',tone:'sun',zone:z.k})});
   return {zr,alerts,tasks,sysNeed,et0,frost,soaked,rainSoon};
 }
@@ -632,7 +641,7 @@ function zoneNotes(z){
     if(z.dom&&z.sy.type!=='drip'&&z.mm>=(S.garden.soil==='clay'?8:S.garden.soil==='loam'?15:99)){const n=S.garden.soil==='clay'?3:2;o.push(['',`Bildet sich eine Pfütze oder läuft Wasser weg? Dann teile die Zeit auf, zum Beispiel ${n} × ${Math.ceil(z.run/n)} Minuten mit je einer halben Stunde Pause.`])}
     if(est)o.push(['','Die Laufzeit beruht auf einem Schätzwert für diese Bewässerung. Mit dem Eimertest wird sie genauer.']);
   }
-  if(z.sy&&!z.assumed&&z.cover<.8)o.push(['warn',`Nur ${Math.round(z.cover*100)} % dieser Zone sind im Plan durch die Bewässerung abgedeckt. Giesse den Rest von Hand.`]);
+  if(z.sy&&!z.assumed&&z.cover<.8)o.push(['warn',`Nur ${Math.round(z.cover*100)} % dieses Bereichs sind im Plan durch die Bewässerung abgedeckt. Giesse den Rest von Hand.`]);
   z.warns.forEach(w=>o.push(['warn',w]));
   if(z.newPlants)o.push(['','Neu Gepflanztes hat flache Wurzeln: häufiger prüfen.']);
   return o;
@@ -859,13 +868,14 @@ function applyIrr(n){
 
 function applyV4(p){
   const zs=p.zones.slice(0,6);
-  S.zones=zs.map(z=>{const Z=mkZone(String(z.name||'Zone').slice(0,30),z.kind==='in'?'in':'out',z.garden||{});['areas','areaOk','dims','rooms','ack'].forEach(k=>{if(z[k]&&typeof z[k]==='object')Z[k]=z[k]});Z.sized=true;Z.soilSet=!!z.soilSet;return Z});
+  S.zones=zs.map(z=>{const Z=mkZone(String(z.name||'Zone').slice(0,30),z.kind==='in'?'in':'out',z.garden||{});['areas','areaOk','dims','rooms','ack','info'].forEach(k=>{if(z[k]&&typeof z[k]==='object')Z[k]=z[k]});Z.sized=true;Z.soilSet=!!z.soilSet;return Z});
   S.zi=0;bindS();
   zs.forEach((z,i)=>{S.zi=i;if(!['a4p','rect'].includes(S.garden.format))S.garden.format='a4p';geom();
     const ok=Array.isArray(z.cells)&&z.cols>0&&z.rows>0&&z.cells.length===z.cols*z.rows;
     S.cells=ok?embed(z.cells.map(k=>ZONES[k]?k:''),z.cols,z.rows):Array(GC*GR).fill('');
     S.icells=ok&&Array.isArray(z.icells)&&z.icells.length===z.cells.length?embed(z.icells.map(v=>parseInt(v)>=1?parseInt(v):''),z.cols,z.rows):Array(GC*GR).fill('');
-    S.plants=(z.plants||[]).slice(0,80).filter(q=>q&&q.name).map(q=>q.r==null||!ok?{name:String(q.name).slice(0,40),kind:q.kind||'🌿',isNew:!!q.isNew,z:q.z}:{name:String(q.name).slice(0,40),kind:q.kind||'🌿',isNew:!!q.isNew,...placePos(z.cols>1?q.c/(z.cols-1):.5,z.rows>1?q.r/(z.rows-1):.5)});
+    S.plants=(z.plants||[]).slice(0,80).filter(q=>q&&q.name).map(q=>q.r==null||!ok?{name:String(q.name).slice(0,40),kind:q.kind||'🌿',isNew:!!q.isNew,z:q.z}:{name:String(q.name).slice(0,40),kind:q.kind||'🌿',isNew:!!q.isNew,...(q.d?{d:clampN(q.d,1,30)||4}:{}),...placePos(z.cols>1?q.c/(z.cols-1):.5,z.rows>1?q.r/(z.rows-1):.5)});
+    S.zones[i].heads=ok&&Array.isArray(z.heads)?z.heads.filter(h=>h&&h.s>=1).map(h=>({s:+h.s,...placePos(z.cols>1?h.c/(z.cols-1):.5,z.rows>1?h.r/(z.rows-1):.5)})):[];
   });
   S.zi=0;const L=p.loc;S.loc=L&&clampN(L.lat,-90,90)!==null&&clampN(L.lon,-180,180)!==null?{name:String(L.name||'Standort').slice(0,60),lat:+L.lat,lon:+L.lon}:null;
   S.systems=(Array.isArray(p.systems)?p.systems:[]).map(normSys).filter(Boolean).slice(0,9);
@@ -935,8 +945,8 @@ function applyImport(n,label){
 function profileJson(){
   const zs=S.zones.map((Z,i)=>withZone(i,()=>{
     const g=geom(),crop=a=>{const o=[];for(let r=0;r<g.grows;r++)for(let c=0;c<g.gcols;c++)o.push(a[(g.oy+r)*GC+g.ox+c]||'');return o};
-    return {name:Z.name,kind:Z.kind,garden:{...S.garden},areas:S.areas,areaOk:S.areaOk,dims:S.dims,soilSet:!!S.soilSet,rooms:Z.rooms,ack:Z.ack,cols:g.gcols,rows:g.grows,cells:crop(S.cells),icells:crop(S.icells),
-      plants:S.plants.map(p=>p.r==null?{...p}:({...p,r:p.r-g.oy,c:p.c-g.ox}))};
+    return {name:Z.name,kind:Z.kind,garden:{...S.garden},areas:S.areas,areaOk:S.areaOk,dims:S.dims,soilSet:!!S.soilSet,rooms:Z.rooms,ack:Z.ack,info:Z.info,heads:(Z.heads||[]).map(h=>({s:h.s,r:h.r-g.oy,c:h.c-g.ox})),cols:g.gcols,rows:g.grows,cells:crop(S.cells),icells:crop(S.icells),
+      plants:S.plants.map(p=>{const q={...p};delete q.under;return p.r==null?q:({...q,r:p.r-g.oy,c:p.c-g.ox})})};
   }));
   const z0=zs[0];
   return JSON.stringify({app:'gartenwasser',version:4,loc:S.loc,zones:zs,garden:{...z0.garden,loc:S.loc},areas:z0.areas,cols:z0.cols,rows:z0.rows,cells:z0.cells,icells:z0.icells,plants:z0.plants,hasIrr:S.hasIrr,systems:S.systems.map(s=>{const o={...s};delete o._seen;return o})},null,1);
@@ -1356,7 +1366,7 @@ function vCheck(){
 }
 function resultMood(R){
   const w=R.T.inp.wx,go=R.zr.filter(z=>z.status==='go').length,rain=w.f24+w.f23<2?'kaum Regen':mm(Math.round((w.f24+w.f23)*10)/10)+' Regen in 3 Tagen',t=hasOut()?Math.round(w.tmax)+' °C · '+rain:'im Haus, ohne Wetter';
-  if(R.frost)return go?['frost','Draussen nicht giessen ❄️','Frost bis '+w.tmin+' °C · im Haus '+(go===1?'1 Bereich':go+' Bereiche')+' mit Durst']:['frost','Heute nicht giessen ❄️','Frostgefahr: Es wird bis '+w.tmin+' °C kalt.'];
+  if(R.frost)return go?['frost','Draussen nicht giessen ❄️','Frost bis '+fmtN(w.tmin)+' °C · im Haus '+(go===1?'1 Bereich':go+' Bereiche')+' mit Durst']:['frost','Heute nicht giessen ❄️','Frostgefahr: Es wird bis '+fmtN(w.tmin)+' °C kalt.'];
   if(go)return ['go','Heute ist Giesstag 💧',(go===1?'1 Bereich hat Durst':go+' Bereiche haben Durst')+' · '+t];
   if(R.zr.some(z=>z.status==='stop'))return ['rain','Heute nicht giessen ✋','Mindestens ein Bereich ist schon zu nass.'];
   if(R.soaked)return ['rain','Der Regen reicht 🌧️',mm(R.T.inp.r24)+' in den letzten 24 Stunden.'];
@@ -1369,6 +1379,7 @@ function refineCards(){
   if(S.hasIrr==null)o.push({e:'💦',tone:'mint',title:'Bewässerung angeben',line:'Dann rechnet die App in Minuten',act:'sheet',val:'sysNew'});
   const s=activeSystems().findIndex(s=>s.type!=='manual'&&!s.rate&&!(s.bucket&&s.covered));
   if(s>=0)o.push({e:'🪣',tone:'sun',title:'Eimertest machen',line:'2 Minuten für genaue Laufzeiten',act:'sheet',val:'bucket:'+s});
+  if(!S.zSeen)o.push({e:'🏡',tone:'leaf',title:'Zonen einrichten',line:'Bereiche, Plan und Bewässerung jeder Zone prüfen',act:'tab',val:'zonen'});
   S.zones.forEach((Z,i)=>{if(needsIrr(i))o.push({e:'💦',tone:'sky',title:'Bewässerung angeben'+(multi()?' · '+esc(Z.name):''),line:'Wie giesst du hier? Regner, Tropfschlauch oder von Hand',act:'sheet',val:'irrAsk:'+i})});
   S.zones.forEach((Z,i)=>{const n=planIssues(i).length;if(n)o.push({e:'🗺️',tone:'sun',title:'Plan prüfen'+(multi()?' · '+esc(Z.name):''),line:n===1?'1 Angabe passt nicht zum Plan':n+' Angaben passen nicht zum Plan',act:'sheet',val:'planCheck:'+i})});
   S.zones.forEach((Z,i)=>{if(Z.kind!=='in'&&!Z.soilSet&&Z.garden.soil==='loam'&&!Z.cells.some(Boolean))o.push({e:'🪱',tone:'sand',title:'Boden und Sonne prüfen'+(multi()?' · '+esc(Z.name):''),line:'Angenommen: '+SOIL[Z.garden.soil].n+', gemischt',act:'sheet',val:'ground:'+i})});
@@ -1420,6 +1431,18 @@ function miniPlan(){
   S.plants.forEach(p=>{if(p.r!=null)o.push(`<text x="${p.c-g.ox+.5}" y="${p.r-g.oy+.95}" font-size="1.3" text-anchor="middle">${p.kind}</text>`)});
   return `<svg viewBox="0 0 ${g.gcols} ${g.grows}" shape-rendering="crispEdges" style="aspect-ratio:${g.gcols}/${g.grows}" role="img" aria-label="Gartenplan">${o.join('')}</svg>`;
 }
+const REACH={pop:4,square:7,impulse:8,circle:5,sector:5,mobile:5};
+const LAWN_T=[['zier','Zierrasen',1],['spiel','Spiel- und Gebrauchsrasen',1],['sport','Sportrasen',1.1],['schatten','Schattenrasen',.85],['trocken','Trocken- oder Kräuterrasen',.7],['neu','Neu angesät oder Rollrasen',1]];
+const NAME_SUG={shrub:['Thuja','Kirschlorbeer','Hainbuche','Rotbuche','Liguster','Eibe','Buchs','Glanzmispel','Feldahorn','Bambus','Forsythie','Flieder'],bed:['Rosen','Lavendel','Pfingstrosen','Hortensien','Funkien','Taglilien','Storchschnabel','Sonnenhut'],veg:['Tomaten','Salat','Zucchetti','Gurken','Bohnen','Kräuter'],dry:['Lavendel','Salbei','Thymian','Sedum','Gräser'],tree:['Linde','Buche','Apfelbaum','Kirschbaum','Birke','Ahorn']};
+const lawnT=k=>LAWN_T.find(x=>x[0]===((S.zones[S.zi].info||{})[k]||{}).type);
+function infoBlock(key){
+  const k=kk(key),inf=(S.zones[S.zi].info||{})[k]||{};
+  if(k==='lawn'||k==='lawnS')return `<h3>Welcher Rasen?</h3><select id="biType" data-binfo="${key}:type" aria-label="Rasentyp"><option value="">Weiss nicht</option>${LAWN_T.map(([v,t])=>`<option value="${v}"${inf.type===v?' selected':''}>${t}</option>`).join('')}</select><p class="hint" style="margin-top:6px">Sportrasen braucht etwas mehr Wasser, Schatten- und Kräuterrasen weniger. Neuer Rasen muss bis zum Anwachsen täglich feucht bleiben.</p>`;
+  if(ZONES[k].room||k==='none')return '';
+  const sug=NAME_SUG[k]||[];
+  return `<h3>${k==='shrub'?'Welche Hecke oder Sträucher?':k==='tree'?'Welche Bäume?':'Was wächst hier?'}</h3>${inp('biNames',inf.names||'',`type="text" maxlength="80" list="biList" data-binfo="${key}:names" placeholder="${sug.length?'z. B. '+sug.slice(0,2).join(', '):'Name eingeben'}"`)}<datalist id="biList">${sug.map(x=>`<option value="${x}">`).join('')}</datalist>${sug.length?`<div class="chips" style="margin-top:8px">${sug.slice(0,8).map(x=>chip(String(inf.names||'').split(/,\s*/).includes(x),'binfoAdd',key+'|'+x,x)).join('')}</div>`:''}`;
+}
+const infoText=(i,k)=>{const inf=((S.zones[i]||{}).info||{})[k]||{};if(inf.type){const t=LAWN_T.find(x=>x[0]===inf.type);return t?t[1]:''}return inf.names||''};
 const servesText=(s,i)=>{const z=watered().filter(k=>zoneSys(k).idx===i);return z.length?z.map(kName).join(', '):'Noch keinem Bereich zugeordnet'};
 function zoneBlock(i){
   const Z=S.zones[i];
@@ -1427,24 +1450,32 @@ function zoneBlock(i){
     const a=areaOf(),ks=Object.keys(a).filter(k=>ZONES[k].watered),drawn=S.cells.some(Boolean),inside=Z.kind==='in';
     const line=inside?'Im Haus · ohne Regen und Wetter':SOIL[S.garden.soil].n[0].toUpperCase()+SOIL[S.garden.soil].n.slice(1)+' · '+SUN[S.garden.sun]+(drawn?' · '+S.garden.w+' × '+S.garden.l+' m':'');
     return (multi()?sec((inside?'🪴 ':'')+esc(Z.name),ks.length?ks.length+(ks.length===1?' Bereich':' Bereiche'):''):sec('Bereiche',ks.length?ks.length+'':''))
-    +(multi()?card({e:'⚙️',tone:inside?'peach':'sand',title:'Zone einstellen',line,act:'sheet',val:'zoneEdit:'+i}):'')
+    +'' 
     +(drawn?`<div style="margin:8px 0"><button type="button" class="mini" data-action="planZ" data-value="${i}">${miniPlan()}<b>Plan ansehen und bearbeiten</b></button></div>`:'')
-    +ks.map(k=>{const key=K(i,k),s=zoneSys(key).sys;return card({e:ZONE_EMOJI[k][0],tone:ZONE_EMOJI[k][1],title:bName(i,k),line:sizeText(key)+' · '+(s?esc(s.name||IRR_NAMES[s.type]):'Von Hand'),act:'sheet',val:'zone:'+key})}).join('')
+    +ks.map(k=>{const key=K(i,k),s=zoneSys(key).sys;return card({e:ZONE_EMOJI[k][0],tone:ZONE_EMOJI[k][1],title:bName(i,k),line:(infoText(i,k)?esc(infoText(i,k))+' · ':'')+sizeText(key)+' · '+(s?esc(s.name||IRR_NAMES[s.type]):'Von Hand'),act:'sheet',val:'zone:'+key})}).join('')
     +(inside?card({e:'➕',tone:'gray',title:'Zimmer hinzufügen oder ändern',line:'Jedes Zimmer ist ein eigener Bereich',act:'sheet',val:'rooms:'+i}):card({e:'➕',tone:'gray',title:'Bereich hinzufügen',line:'Rasen, Beet, Hecke …',act:'sheet',val:'addZone:'+i}))
     +(needsIrr(i)?card({e:'💦',tone:'sky',title:'Wie giesst du hier?',line:'Nächster Schritt · Bewässerung angeben',act:'sheet',val:'irrAsk:'+i,st:'due'}):'')
     +(planIssues(i).length?card({e:'🗺️',tone:'sun',title:'Plan prüfen',line:'Plan und Angaben passen noch nicht zusammen',act:'sheet',val:'planCheck:'+i,st:'due'}):'')
     +(drawn||inside||!ks.length?'':card({e:'✏️',tone:'gray',title:'Garten zeichnen',line:'Optional · Flächen aus deinem Plan',act:'planZ',val:i}));
   });
 }
+// Oben im Reiter Zonen: alle Zonen und schnell eine weitere anlegen
+function zonesTop(){
+  const outs=S.zones.filter(z=>z.kind!=='in'),hasIn=S.zones.some(z=>z.kind==='in'),names=S.zones.map(z=>z.name);
+  const quick=['Vor dem Haus','Hinter dem Haus','Neben dem Haus','Vorgarten','Terrasse','Balkon'].filter(n=>!names.includes(n)).slice(0,3);
+  return sec('Deine Zonen',S.zones.length+'')+S.zones.map((Z,i)=>{const inside=Z.kind==='in',n=withZone(i,()=>Object.keys(areaOf()).filter(k=>ZONES[k].watered).length);
+    return card({e:inside?'🪴':'🏡',tone:inside?'peach':'sand',title:esc(Z.name),line:(n?n+(n===1?(inside?' Zimmer':' Bereich'):(inside?' Zimmer':' Bereiche')):'Noch keine Bereiche')+' · '+(inside?'im Haus':SOIL[Z.garden.soil].n+(Z.cells.some(Boolean)?' · mit Plan':''))+(needsIrr(i)?' · Bewässerung fehlt':''),act:'sheet',val:'zoneEdit:'+i,st:needsIrr(i)?'due':''})}).join('')
+  +(DEMO||S.zones.length>=6?'':`<div class="card" style="display:block;padding:14px 16px"><b>➕ Weitere Zone</b><p class="hint" style="margin:4px 0 10px">Ein getrennter Teil des Gartens, zum Beispiel hinter dem Haus, oder Pflanzen im Haus.</p><div class="chips">${quick.map(n=>chip(false,'zoneQuick','out|'+n,'🏡 '+n)).join('')}${hasIn?'':chip(false,'zoneQuick','in|Im Haus','🪴 Im Haus')}${chip(false,'sheet','zoneNew','✏️ Eigener Name')}</div></div>`);
+}
 function vZones(){
   const ks=watered(),tot=ks.filter(k=>!potK(kk(k))).reduce((x,k)=>x+areaK(k),0),off=!S.hasIrr&&S.systems.length;
   const sub=ks.length?(multi()?S.zones.length+' Zonen · ':'')+`${ks.length} ${ks.length===1?'Bereich':'Bereiche'}`+(tot?' · '+m2(tot):''):'Was wächst in deinem Garten?';
   const pl=S.zones.flatMap((Z,i)=>Z.plants.map((p,j)=>({p,i,j})));
   return `<div class="page">${head('Zonen',sub)}${demoBar()}${impBar()}
+  ${zonesTop()}
   ${S.zones.map((Z,i)=>zoneBlock(i)).join('')}
-  ${DEMO?'':card({e:'🏘️',tone:'sand',title:'Weitere Zone',line:multi()?'Ein weiterer Teil des Gartens oder im Haus':'Zum Beispiel hinter dem Haus oder im Haus',act:'sheet',val:'zoneNew'})}
   ${sec('Bewässerung',S.hasIrr&&S.systems.length?S.systems.length+'':'')}
-  ${S.hasIrr?S.systems.map((s,i)=>card({e:SYS_EMOJI[s.type],tone:s.type==='drip'?'leaf':'sky',title:esc(s.name||IRR_NAMES[s.type]),line:servesText(s,i),act:'sheet',val:'sys:'+i})).join(''):''}
+  ${S.hasIrr?S.systems.map((s,i)=>card({e:SYS_EMOJI[s.type],tone:s.type==='drip'?'leaf':'sky',title:esc(s.name||IRR_NAMES[s.type])+(s.model?' · '+esc(s.model):''),line:servesText(s,i),act:'sheet',val:'sys:'+i})).join(''):''}
   ${off?card({e:'💦',tone:'gray',title:'Gespeicherte Bewässerung',line:S.systems.length+' vorhanden, zurzeit nicht verwendet',act:'irrOn'}):''}
   ${S.hasIrr&&S.systems.length?card({e:'➕',tone:'gray',title:'Bewässerung hinzufügen',line:'Eine Bewässerung kann Bereiche in mehreren Zonen giessen',act:'sheet',val:'sysNew'}):card({e:'🪣',tone:'sun',title:S.hasIrr===false?'Du giesst von Hand':'Wie giesst du?',line:'Regner oder Tropfschlauch hinzufügen',act:'sheet',val:'sysNew'})}
   ${sec('Pflanzen',pl.length?pl.length+'':'')}
@@ -1474,11 +1505,11 @@ function vWeather(){
 function vMore(){
   const g=S.garden,r=(e,tone,title,line,val,act='sheet')=>card({e,tone,title,line,act,val});
   return `<div class="page">${head('Mehr','DAYEZO '+DZ.app('Garten'))}${demoBar()}
-  ${sec('Dein Garten')}${r('📍','sky','Ort',S.loc?esc(S.loc.name):'Noch nicht gewählt','place')}${multi()?S.zones.map((Z,i)=>r(Z.kind==='in'?'🪴':'🏡',Z.kind==='in'?'peach':'sand',esc(Z.name),Z.kind==='in'?'Im Haus':SOIL[Z.garden.soil].n[0].toUpperCase()+SOIL[Z.garden.soil].n.slice(1)+' · '+SUN[Z.garden.sun]+' · '+Z.garden.w+' × '+Z.garden.l+' m','zoneEdit:'+i)).join('')+r('🏘️','gray','Weitere Zone','Garten oder im Haus','zoneNew'):r('🪱','sand','Boden und Sonne',SOIL[S.zones[0].garden.soil].n[0].toUpperCase()+SOIL[S.zones[0].garden.soil].n.slice(1)+' · '+SUN[S.zones[0].garden.sun],'ground:0')+r('📐','gray','Masse für den Plan',`${S.zones[0].garden.w} × ${S.zones[0].garden.l} m`,'size:0')+r('🏘️','gray','Weitere Zone','Zum Beispiel hinter dem Haus oder im Haus','zoneNew')}
+  ${sec('Dein Garten')}${r('📍','sky','Ort',S.loc?esc(S.loc.name):'Noch nicht gewählt','place')}${r('🏘️','gray','Weitere Zone',multi()?'Garten oder im Haus':'Zum Beispiel hinter dem Haus oder im Haus','zoneNew')}${multi()?S.zones.map((Z,i)=>r(Z.kind==='in'?'🪴':'🏡',Z.kind==='in'?'peach':'sand',esc(Z.name),Z.kind==='in'?'Im Haus':SOIL[Z.garden.soil].n[0].toUpperCase()+SOIL[Z.garden.soil].n.slice(1)+' · '+SUN[Z.garden.sun]+' · '+Z.garden.w+' × '+Z.garden.l+' m','zoneEdit:'+i)).join(''):r('🪱','sand','Boden und Sonne',SOIL[S.zones[0].garden.soil].n[0].toUpperCase()+SOIL[S.zones[0].garden.soil].n.slice(1)+' · '+SUN[S.zones[0].garden.sun],'ground:0')+r('📐','gray','Masse für den Plan',`${S.zones[0].garden.w} × ${S.zones[0].garden.l} m`,'size:0')}
   ${sec('App')}${r('👋','sun','Dein Name',ui.name?esc(ui.name):'Für die Begrüssung','name')}${r('🌐','lilac',DZ.t('lang'),DZ.name,'lang','dz')}${DEMO?'':r('🏡','leaf','Beispielgarten','Vier Tage zum Ausprobieren','','demo')}
   ${sec('Hilfe')}${r('📖','lilac','Hilfe','Kurze Anleitung','guide')}${r('🎬','rose','Erklärvideo','4 Minuten · zeigt noch das bisherige Design','video')}${r('🔒','mint','Datenschutz','Was gespeichert und übertragen wird','privacy')}
   ${DEMO?'':sec('Deine Angaben')+r('💾','sea','Angaben sichern','Als Datei oder Text','export')+r('📄','gray','Garten einlesen','Gesicherte Angaben oder Plan','import')+r('🗑️','rose','Neu beginnen','Alle Angaben löschen','reset')}
-  <p class="fine">Richtwerte, keine Messungen. Die App schaltet keine Bewässerung ein oder aus.<br>Version 28</p>
+  <p class="fine">Richtwerte, keine Messungen. Die App schaltet keine Bewässerung ein oder aus.<br>Version 29</p>
   ${sec('Darstellung')}${seg('theme',[['light','☀️ Hell'],['dark','🌙 Dunkel'],['auto','Wie das Gerät']],ui.theme)}<div style="margin-top:22px">${r(DZ.mark(34),'gray','DAYEZO',DZ.t('claim'),'dayezo','dz')}</div></div>`;
 }
 const SUN={'1.15':'überwiegend sonnig','1':'gemischt','0.8':'überwiegend schattig'};
@@ -1486,7 +1517,7 @@ const SUN={'1.15':'überwiegend sonnig','1':'gemischt','0.8':'überwiegend schat
 /* Plan zeichnen */
 const UNDO=[];
 const SYSCOL=['#1d5fa8','#c2410c','#7c3aed','#0f766e','#a16207','#be185d','#334155','#4d7c0f','#9f1239'];
-function pushUndo(){UNDO.push(JSON.stringify({c:S.cells,i:S.icells,p:S.plants}));if(UNDO.length>30)UNDO.shift()}
+function pushUndo(){UNDO.push(JSON.stringify({c:S.cells,i:S.icells,p:S.plants,h:S.zones[S.zi].heads}));if(UNDO.length>30)UNDO.shift()}
 // Leerer Plan: den grössten Bereich (ab 40 % der Angaben) über die ganze Fläche legen, der Rest wird darüber gemalt
 let planPre='';
 function prefillPlan(){
@@ -1506,13 +1537,16 @@ function openPlan(mode){
 }
 function vPlan(){
   const g=geom(),i=planMode==='i',sys=activeSystems();
-  const tools=i?sys.map((s,n)=>chip(itool===String(n+1),'itool',n+1,`<span class="sw" style="background:${SYSCOL[n%9]}"></span>${n+1} ${esc(s.name||IRR_NAMES[s.type])}`)).join('')+(sys.length?chip(itool==='erase','itool','erase','🧽 Radieren'):btn('Zuerst Bewässerung hinzufügen','sheet','sysNew','chip'))
-    :Object.entries(ZONES).filter(([k,z])=>!z.room).map(([k,z])=>chip(tool===k,'tool',k,`<span class="sw" style="background:${z.c}"></span>${k==='none'?'Haus, Weg, Terrasse':z.n}`)).join('')+chip(tool==='plant','tool','plant','🌸 Pflanze')+chip(tool==='erase','tool','erase','🧽 Radieren');
+  const cur=S.systems[parseInt(itool)-1],spray=cur&&isSpray(cur.type);
+  const tools=i?sys.map((s,n)=>chip(itool===String(n+1)&&!ihead,'itool',n+1,`<span class="sw" style="background:${SYSCOL[n%9]}"></span>${n+1} ${esc(s.name||IRR_NAMES[s.type])}`)).join('')+(spray?chip(ihead,'ihead','','📍 Regner setzen'):'')+(sys.length?chip(itool==='erase','itool','erase','🧽 Radieren'):btn('Zuerst Bewässerung hinzufügen','sheet','sysNew','chip'))
+    :Object.entries(ZONES).filter(([k,z])=>!z.room).map(([k,z])=>chip(tool===k,'tool',k,k==='tree'?'🌳 Baum setzen':`<span class="sw" style="background:${z.c}"></span>${k==='none'?'Haus, Weg, Terrasse':z.n}`)).join('')+chip(tool==='plant','tool','plant','🌸 Pflanze')+chip(tool==='erase','tool','erase','🧽 Radieren');
+  const hint=i?(ihead?`Tippe dorthin, wo ein Regner von «${esc(cur.name||IRR_NAMES[cur.type])}» steht. Die App färbt seine Reichweite (${fmtN(cur.reach||REACH[cur.type])} m) ein. Nochmals tippen entfernt ihn.`:`Male die <b>ganze Fläche</b>, die diese Bewässerung nass macht, nicht nur einen Punkt.${spray?' Regner selbst setzt du mit «📍 Regner setzen».':''} Ein Feld nochmals antippen entfernt es.`)
+    :tool==='tree'?'Tippe dorthin, wo ein Baum steht. Er erscheint als runde Krone. Nochmals antippen: Name und Grösse der Krone ändern.':tool==='plant'?'Tippe auf das Feld, wo die Pflanze steht.':'Fahre mit dem Finger über die Felder. Ein gefärbtes Feld nochmals antippen entfernt es.';
   return `<div class="plan"><div class="wiz-top"><span></span><span>${multi()?esc(zName(S.zi))+' zeichnen':'Garten zeichnen'}</span><button type="button" data-action="planDone" aria-label="Schliessen">${icon('x')}</button></div>
   ${sys.length?`<div style="margin:6px 0">${seg('planMode',[['z','Bereiche'],['i','Bewässerung']],planMode)}</div>`:''}
   <div class="chips scroll" role="group" aria-label="Was zeichnest du?">${tools}</div>
   ${!i&&planPre&&S.cells.some(c=>c===planPre)?`<p class="note" style="margin:0 0 8px">Alles ist als <b>${ZONES[planPre].n}</b> vorbelegt, weil das der grösste Bereich ist. Male jetzt die übrigen Bereiche darüber, auch Haus, Weg und Terrasse.</p>`:''}
-  <p class="hint" style="text-align:center;margin:0 0 8px">${i?'Fahre über die Flächen, die diese Bewässerung erreicht.':tool==='plant'?'Tippe auf das Feld, wo die Pflanze steht.':'Fahre mit dem Finger über die Felder.'} Ein Feld ist etwa ${String(g.cm).replace('.',',')} m breit.</p>
+  <p class="hint" style="text-align:center;margin:0 0 8px">${hint} Ein Feld ist etwa ${String(g.cm).replace('.',',')} m breit.</p>
   <div class="gridbox">${planImg&&tplOn?`<img id="tplImg" src="${planImg}" alt="">`:''}<div id="grid" class="pgrid ${planImg&&tplOn?'tpl':''}"></div></div>
   <div class="plan-tools"><button type="button" class="chip" data-action="undo" id="undoBtn">↶ Rückgängig</button>${btn('📐 Masse','sheet','size','chip')}${planImg?chip(tplOn,'tpl','','🖼️ Vorlage'):''}</div>
   <p class="hint" id="areas" style="text-align:center;margin-bottom:12px" aria-live="polite"></p>${i?'':planGiven()}${btn('Fertig','planDone','','primary')}</div>`;
@@ -1531,7 +1565,7 @@ function sizeGrid(){
   const e=$('grid');if(!e)return;const g=geom();
   const w=Math.min(window.innerWidth,760)-24,h=Math.max(300,window.innerHeight-(activeSystems().length?384:316));
   const cs=Math.max(8,Math.min(Math.floor((w-GC+1)/GC),Math.floor((h-GR+1)/GR),34));
-  e.style.setProperty('--cs',cs+'px');e.style.gridTemplateColumns=`repeat(${GC},${cs}px)`;
+  CS=cs;e.style.setProperty('--cs',cs+'px');e.style.gridTemplateColumns=`repeat(${GC},${cs}px)`;
   const t=$('tplImg');if(t)Object.assign(t.style,{left:g.ox*(cs+1)+'px',top:g.oy*(cs+1)+'px',width:g.gcols*(cs+1)-1+'px',height:g.grows*(cs+1)-1+'px'});
 }
 function styleCell(d,i,g){
@@ -1543,13 +1577,19 @@ function styleCell(d,i,g){
     const p=plantAt(i);if(p)d.textContent=p.kind;
   }else{
     if(z)d.style.background=`color-mix(in srgb,${ZONES[z].c} 40%,${t?'transparent':'var(--card)'})`;
-    const s=S.icells[i];if(s)d.innerHTML=`<span class="dot" style="background:${SYSCOL[(s-1)%9]}">${s}</span>`;
+    const s=S.icells[i],h=headAt(i);
+    if(h>=0){const n=S.zones[S.zi].heads[h].s;d.innerHTML=`<span class="dot head" style="background:${SYSCOL[(n-1)%9]}">💦</span>`}
+    else if(s)d.innerHTML=`<span class="dot" style="background:${SYSCOL[(s-1)%9]}">${s}</span>`;
   }
 }
 function drawGrid(){
   const host=$('grid');if(!host)return;sizeGrid();
   const g=geom(),f=document.createDocumentFragment();host.textContent='';
   for(let i=0;i<GC*GR;i++){const d=document.createElement('div');d.dataset.i=i;styleCell(d,i,g);f.appendChild(d)}
+  // Baumkronen und Reichweite der Regner als Kreise
+  const ov=(r,c,m,cls,col)=>{const R=m/g.cm*(CS+1),x=(c+.5)*(CS+1)-R,y=(r+.5)*(CS+1)-R,e=document.createElement('div');e.className='ov '+cls;Object.assign(e.style,{left:x+'px',top:y+'px',width:2*R+'px',height:2*R+'px'});if(col)e.style.borderColor=col;f.appendChild(e)};
+  if(planMode==='z')S.plants.forEach(p=>{if(p.kind==='🌳'&&p.r!=null&&p.d)ov(p.r,p.c,p.d/2,'crown')});
+  else (S.zones[S.zi].heads||[]).forEach(h=>{const s=S.systems[h.s-1];if(s)ov(h.r,h.c,s.reach||REACH[s.type]||5,'reach',SYSCOL[(h.s-1)%9])});
   host.appendChild(f);host.onpointerdown=gridDown;host.onpointermove=e=>{if(painting)paintAt(cellAt(e))};planInfo();
 }
 function planInfo(){
@@ -1559,10 +1599,39 @@ function planInfo(){
   $('areas').textContent=o.length?o.join(' · '):'Noch nichts eingezeichnet.';
   if(planMode==='z'){const ps=$('pgSum');if(ps)ps.innerHTML=planSum();const d=drawnAreas();Object.keys(ZONES).forEach(k=>{const e=$('pgd_'+k);if(e)e.textContent=d[k]?'Im Plan: '+m2(d[k]):'Noch nicht im Plan'})}
 }
-let painting=false;
-function cellAt(e){const el=document.elementFromPoint(e.clientX,e.clientY);return el&&el.classList.contains('cell')?parseInt(el.dataset.i):null}
+let painting=false,paintErase=false,ihead=false,treeD=4,CS=20;
+// Kreis um ein Feld: alle Felder im Radius (Meter)
+function cellsAround(r,c,m){const g=geom(),rc=m/g.cm,o=[];for(let y=Math.floor(r-rc);y<=Math.ceil(r+rc);y++)for(let x=Math.floor(c-rc);x<=Math.ceil(c+rc);x++){if(y<0||x<0||y>=GR||x>=GC)continue;const i=y*GC+x;if(inGarden(i,g)&&Math.hypot(y-r,x-c)<=rc+.35)o.push(i)}return o}
+// Baum als runde Krone: Felder werden zu «Bäume», das Darunterliegende wird gemerkt
+function stampTree(p,on){
+  if(p.r==null)return;
+  if(on){p.under=p.under||{};cellsAround(p.r,p.c,(p.d||4)/2).forEach(i=>{if(!(i in p.under))p.under[i]=S.cells[i]||'';S.cells[i]='tree'})}
+  else{Object.entries(p.under||{}).forEach(([i,v])=>{if(S.cells[i]==='tree'&&!S.plants.some(q=>q!==p&&q.under&&(i in q.under)&&q.d))S.cells[i]=v});p.under={}}
+}
+const treeAt=i=>{const r=Math.floor(i/GC),c=i%GC,g=geom();return S.plants.findIndex(p=>p.kind==='🌳'&&p.r!=null&&Math.hypot(p.r-r,p.c-c)<=Math.max(.7,(p.d||1)/2/g.cm))};
+const headAt=i=>{const r=Math.floor(i/GC),c=i%GC;return (S.zones[S.zi].heads||[]).findIndex(h=>Math.abs(h.r-r)<=0&&Math.abs(h.c-c)<=0)};
+function cellAt(e){const el=document.elementFromPoint(e.clientX,e.clientY),c=el&&el.closest&&el.closest('.cell');return c?parseInt(c.dataset.i):null}
+const afterLift=fn=>{let done=false;const go=()=>{if(done)return;done=true;setTimeout(fn,60)};window.addEventListener('pointerup',go,{once:true});setTimeout(go,700)};
 function gridDown(e){
   const i=cellAt(e);if(i===null)return;
+  const g0=geom(),r0=Math.floor(i/GC),c0=i%GC;
+  // Baum setzen: runde Krone, nochmals tippen öffnet Name und Grösse
+  if(planMode==='z'&&tool==='tree'){
+    if(!inGarden(i,g0))return;const t=treeAt(i);
+    if(t>=0){afterLift(()=>openSheet('plant',t));return}
+    pushUndo();const nm=plantDraft&&plantDraft.kind==='🌳'&&plantDraft.name?plantDraft.name:'';const src=plantDraft&&plantDraft.src;
+    if(src){S.plants=S.plants.filter(q=>q!==src)}
+    const p={r:r0,c:c0,name:nm||'Baum',kind:'🌳',isNew:!!(plantDraft&&plantDraft.isNew),d:treeD,under:{}};stampTree(p,true);S.plants.push(p);plantDraft=null;save();drawGrid();
+    if(!nm)afterLift(()=>openSheet('plant',S.plants.length-1));else toast(nm+' gesetzt. Nochmals antippen für Name und Grösse.');
+    return;
+  }
+  // Regner setzen: Reichweite wird eingefärbt, nochmals tippen entfernt den Regner
+  if(planMode==='i'&&ihead){
+    if(!inGarden(i,g0))return;const Z=S.zones[S.zi],h=headAt(i);pushUndo();
+    if(h>=0){Z.heads.splice(h,1);save();drawGrid();toast('Regner entfernt');return}
+    const n=parseInt(itool),s=S.systems[n-1];if(!s)return;
+    Z.heads.push({s:n,r:r0,c:c0});cellsAround(r0,c0,s.reach||REACH[s.type]||5).forEach(j=>{if(!S.icells[j])S.icells[j]=n});save();drawGrid();return;
+  }
   if(planMode==='z'&&tool==='plant'){
     if(!inGarden(i,geom()))return;const r=Math.floor(i/GC),c=i%GC,k=S.plants.findIndex(p=>p.r===r&&p.c===c);
     if(plantDraft&&plantDraft.name){pushUndo();const src=plantDraft.src;S.plants=S.plants.filter(p=>!(p.r===r&&p.c===c)&&p!==src);S.plants.push({r,c,name:plantDraft.name,kind:plantDraft.kind,isNew:plantDraft.isNew});plantDraft=null;save();drawGrid();return}
@@ -1571,12 +1640,14 @@ function gridDown(e){
     let done=false;const go=()=>{if(done)return;done=true;setTimeout(open,60)};window.addEventListener('pointerup',go,{once:true});setTimeout(go,700);
     return;
   }
+  // Ein Feld mit derselben Farbe nochmals antippen: dieser Strich entfernt
+  paintErase=planMode==='z'?(tool!=='erase'&&S.cells[i]===tool):(itool!=='erase'&&S.icells[i]===parseInt(itool));
   pushUndo();painting=true;paintAt(i);
 }
 function paintAt(i){
   if(i===null)return;const g=geom();if(!inGarden(i,g))return;
-  if(planMode==='z')S.cells[i]=tool==='erase'?'':tool;
-  else{if(!activeSystems().length)return;S.icells[i]=itool==='erase'?'':parseInt(itool)}
+  if(planMode==='z')S.cells[i]=tool==='erase'||paintErase?'':tool;
+  else{if(!activeSystems().length)return;S.icells[i]=itool==='erase'||paintErase?'':parseInt(itool)}
   styleCell($('grid').children[i],i,g);planInfo();
 }
 ['pointerup','pointercancel'].forEach(t=>addEventListener(t,()=>{if(painting){painting=false;save()}}));
@@ -1636,6 +1707,12 @@ function bucketHint(s){
 const CANS='<ol><li>Verteile 4 bis 6 gleiche Gefässe mit geradem Rand auf der Fläche.</li><li>Lass den Regner genau 15 Minuten laufen.</li><li>Miss mit dem Lineal die Wasserhöhe in Millimetern und nimm den Durchschnitt.</li><li>Rechne mal 4 und trage die Zahl bei «Wasserleistung (mm pro Stunde)» ein. Beispiel: 3 mm ergeben 12.</li></ol><p>Steht das Wasser sehr unterschiedlich hoch, verteilt der Regner ungleichmässig.</p>';
 const canAI=()=>!!(window.claude&&window.claude.use);
 const COMMON=[['Rosen','🌸'],['Lavendel','🌸'],['Hortensie','🌸'],['Tomaten','🥕'],['Salat','🥕'],['Zucchetti','🥕'],['Basilikum','🌱'],['Rosmarin','🌱'],['Thuja','🌿'],['Kirschlorbeer','🌿'],['Buchs','🌿'],['Linde','🌳'],['Buche','🌳'],['Apfelbaum','🌳'],['Kirschbaum','🌳'],['Oleander','🪴']];
+const PLIB=[['🌳','Bäume',['Linde','Buche','Ahorn','Kugelahorn','Japanischer Ahorn','Birke','Eiche','Kastanie','Walnuss','Apfelbaum','Birnbaum','Kirschbaum','Zwetschgenbaum','Aprikosenbaum','Pfirsichbaum','Quitte','Zierkirsche','Magnolie','Felsenbirne','Tanne','Fichte','Föhre','Lärche','Eibe']],
+ ['🌿','Hecken und Sträucher',['Thuja-Hecke','Kirschlorbeer','Hainbuche','Rotbuchen-Hecke','Liguster','Eiben-Hecke','Buchs','Glanzmispel','Feldahorn','Bambus','Forsythie','Flieder','Rhododendron','Schneeball','Weigelie','Sommerflieder','Spierstrauch','Johannisbeere','Himbeere','Brombeere','Heidelbeere','Stachelbeere']],
+ ['🌸','Stauden und Blumen',['Rosen','Kletterrose','Lavendel','Hortensie','Pfingstrose','Taglilie','Funkie (Hosta)','Storchschnabel','Frauenmantel','Katzenminze','Sonnenhut','Astern','Rittersporn','Phlox','Dahlien','Geranien','Petunien','Tulpen und Zwiebelblumen','Ziergräser','Farne']],
+ ['🥕','Gemüse',['Tomaten','Gurken','Zucchetti','Kürbis','Salat','Spinat','Mangold','Kohl','Karotten','Randen','Radieschen','Bohnen','Erbsen','Kartoffeln','Zwiebeln','Lauch','Sellerie','Peperoni','Auberginen','Erdbeeren','Rhabarber']],
+ ['🌱','Kräuter',['Basilikum','Petersilie','Schnittlauch','Rosmarin','Thymian','Salbei','Minze','Oregano','Dill','Koriander','Liebstöckel']],
+ ['🪴','Kübelpflanzen',['Oleander','Olivenbaum','Zitronenbaum','Hibiskus','Bougainvillea','Engelstrompete','Feigenbaum','Palme','Schmucklilie (Agapanthus)','Buchs im Topf']]];
 const PH={'🌳':'z. B. Linde oder Buche','🌿':'z. B. Thuja-Hecke','🌸':'z. B. Rose','🥕':'z. B. Tomaten','🌱':'z. B. Basilikum','🪴':'z. B. Oleander'};
 const KINDS=[['🌳','Baum'],['🌿','Strauch / Hecke'],['🌸','Staude / Blume'],['🥕','Gemüse'],['🌱','Kräuter'],['🪴','Kübelpflanze']];
 let zpicks={},zrooms=null;
@@ -1677,14 +1754,18 @@ function planIssues(i){
   });
 }
 const SHEETS={
-  add:()=>['Was möchtest du ergänzen?',pickRow(false,'sheet','addZone','🌼','Bereich','Rasen, Beet, Hecke …')+pickRow(false,'sheet','zoneNew','🏘️','Zone','Weiterer Gartenteil oder im Haus')+pickRow(false,'sheet','addSys','💦','Bewässerung','Regner, Tropfschlauch …')+pickRow(false,'sheet','addPlant','🌸','Pflanze','Neues braucht öfter Wasser')],
+  add:()=>['Was möchtest du ergänzen?',pickRow(false,'sheet','addPlant','🌸','Pflanze','Baum, Hecke, Staude … und wo sie steht')+pickRow(false,'sheet','addZone','🌼','Bereich','Rasen, Beet, Hecke …')+pickRow(false,'sheet','addSys','💦','Bewässerung','Regner, Tropfschlauch …')+pickRow(false,'sheet','zoneNew','🏘️','Zone','Weiterer Gartenteil oder im Haus')],
   addZone(i){
     if(i!==''&&S.zones[+i]){S.zi=+i;geom()}
     if(S.zones[S.zi].kind==='in'){sheet.name='rooms';sheet.arg=String(S.zi);zrooms=null;return SHEETS.rooms(sheet.arg)}
     return ['Bereich hinzufügen'+(multi()?' · '+esc(zName(S.zi)):''),(S.zi===0?pickRow(false,'pickFile','plan','📸','Plan fotografieren oder laden',canAI()?'Bereiche werden vorgeschlagen':'Zum Nachzeichnen auf dem Bild'):'')+pickRow(false,'zonesList',S.zi,'📋','Aus Liste wählen','Rasen, Beet, Hecke, Bäume …')+pickRow(false,'plan','z','✏️','Selbst zeichnen','Mit dem Finger auf dem Raster')+busyHTML()];
   },
   addSys:()=>['Bewässerung hinzufügen',pickRow(false,'pickFile','irr','📸','Plan fotografieren oder laden',canAI()?'Bewässerungen werden vorgeschlagen':'Zum Nachzeichnen auf dem Bild')+pickRow(false,'sheet','sysNew','📋','Aus Liste wählen','Versenkregner, Tropfschlauch …')+(activeSystems().length?pickRow(false,'plan','i','✏️','Selbst einzeichnen','Welche Bewässerung giesst welche Fläche?'):'')+busyHTML()],
-  addPlant:()=>['Pflanze hinzufügen','<p class="hint">Häufige Pflanzen</p><div class="chips" style="margin:8px 0 14px">'+COMMON.map(([n,k],i)=>chip(false,'plantPick',i,k+' '+n)).join('')+'</div>'+pickRow(false,'plantPick','own','✏️','Selbst eingeben','Name, Art und Bereich')+pickRow(false,'plantOnPlan','','🗺️','Im Plan setzen','Tippe auf das passende Feld')],
+  addPlant:()=>{const outs=S.zones.map((z,i)=>[z,i]).filter(([z])=>z.kind!=='in'),zi=S.zones[S.zi].kind==='in'&&outs.length?outs[0][1]:S.zi;
+    return ['Pflanze hinzufügen 🌸',`${field('Pflanze',`<select id="plLib"><option value="">Bitte wählen …</option>${PLIB.map(([e,g,l],gi)=>`<optgroup label="${e} ${g}">${l.map((n,j)=>`<option value="${gi}|${j}">${n}</option>`).join('')}</optgroup>`).join('')}</select>`,'plLib')}
+    ${multi()?`<div style="margin-top:10px">${field('Wo?',`<select id="plWhere">${S.zones.map((z,i)=>`<option value="${i}"${i===zi?' selected':''}>${esc(z.name)}</option>`).join('')}</select>`,'plWhere')}</div>`:''}
+    <p class="err" id="plLibErr" role="alert"></p><div class="stack">${btn('Weiter: im Plan setzen','plantLib','plan','primary')}${btn('Ohne Plan eintragen','plantLib','list')}</div>
+    <h3>Nicht in der Liste?</h3>${pickRow(false,'plantPick','own','✏️','Selbst eingeben','Name, Art und Bereich')}`]},
   zonesList(i){if(i!==''&&S.zones[+i]){S.zi=+i;geom()}if(S.zones[S.zi].kind==='in'){sheet.name='rooms';zrooms=null;return SHEETS.rooms('')}return [multi()?'Was kommt dazu? · '+esc(zName(S.zi)):'Was kommt dazu?',zonePicker(zpicks,'zPick')+`<div class="stack">${btn('Hinzufügen','zAdd','','primary',!Object.keys(zpicks).length)}</div>`]},
   zoneEdit(i){
     i=+i;const Z=S.zones[i];if(!Z)return null;S.zi=i;geom();const inside=Z.kind==='in';
@@ -1715,7 +1796,7 @@ const SHEETS={
     const a=areaOf()[k];if(!a||!ZONES[k])return null;
     const R=recheck?null:todayResult(),z=R&&R.zr.find(x=>x.k===key),drawn=drawnAreas()[k],q=zoneSys(key),pl=S.plants.filter(p=>plantZone(p)===k);
     const res=z?`<p class="lead">${zoneAct(z)}</p><p>${z.reason}</p>${z.status==='go'?`<div class="nums"><div>Wasserbedarf<b>${Math.round(z.litres)} l</b></div>${potK(z.base)?`<div>Pro Topf<b>${String(Math.round(z.litres/potsOf(key)*10)/10).replace('.',',')} l</b></div>`:`<div>Pro m²<b>${z.mm.toFixed(0)} l</b></div>`}<div>Wieder prüfen<b>${z.daysNext<=1?'morgen':'in '+z.daysNext+' Tagen'}</b></div></div>`:''}${zoneNotes(z).map(n=>note(...n)).join('')}`:'';
-    return [`${ZONE_EMOJI[k][0]} ${kName(key)}`,res+`${isIn(key)?'<p class="hint">Im Haus: Regen und Wetter zählen hier nicht.</p>':''}${sizeBlock(key,a,drawn,pl)}
+    return [`${ZONE_EMOJI[k][0]} ${kName(key)}`,res+`${isIn(key)?'<p class="hint">Im Haus: Regen und Wetter zählen hier nicht.</p>':''}${infoBlock(key)}${sizeBlock(key,a,drawn,pl)}
     ${fold('Einzelheiten',`<ul><li>${q.sys?`Bewässerung: ${esc(q.sys.name)} (${IRR_NAMES[q.sys.type]})`:'Keine Bewässerung zugeordnet, deshalb von Hand giessen.'}</li>${z?`<li>Boden: ${esc(z.src)}</li><li>Wasserreserve, bevor die Pflanzen leiden: etwa ${z.raw.toFixed(0)} Liter pro m²</li>${z.mins?`<li>Die Bewässerung bringt etwa ${z.rate.toFixed(0)} Liter pro m² und Stunde.</li>`:''}`:''}${pl.length?`<li>Hier wachsen: ${pl.map(p=>p.kind+' '+esc(p.name)).join(', ')}</li>`:''}</ul>${z&&k.startsWith('lawn')&&z.status==='go'?'<p>Zum Vergleich: Die Faustregel für Rasen bei Hitze lautet etwa 15 Liter pro m², ein- bis zweimal pro Woche.</p>':''}`)}
     ${fold('Tipps',tipsHTML([k]))}<div class="stack">${z?btn('Bodenfeuchte ändern','soilNow',key):''}${drawn?btn('Im Plan bearbeiten','plan','z'):''}${btn('Bereich entfernen','zDel',key,'link danger')}</div>`];
   },
@@ -1754,8 +1835,10 @@ const SHEETS={
   sys(i){
     i=+i;const s=S.systems[i];if(!s)return null;const man=s.type==='manual',ks=watered().filter(k=>!isIn(k)||IN_OK(s.type)),drawn=S.zones.some(z=>(z.icells||[]).some(v=>v===i+1)),hidIn=watered().some(k=>isIn(k))&&!IN_OK(s.type);
     const n=(k,l,at)=>field(l,numInp('sy_'+k,s[k],`data-sys="${i}:${k}" ${at}`),'sy_'+k),sel=(k,l,o)=>field(l,`<select id="sy_${k}" data-sys="${i}:${k}">${o.map(([v,t])=>`<option value="${v}"${s[k]===v?' selected':''}>${t}</option>`).join('')}</select>`,'sy_'+k);
-    return [`${SYS_EMOJI[s.type]} ${esc(s.name||IRR_NAMES[s.type])}`,`<div class="row">${field('Name',inp('sy_name',s.name,`type="text" maxlength="40" data-sys="${i}:name"`),'sy_name')}${sel('type','Art',SYS_TYPES.map(t=>[t,IRR_NAMES[t]]))}</div>
-    <h3>Welche Bereiche giesst sie?</h3>${drawn?`<p class="hint">Im Plan eingezeichnet: ${servesText(s,i)}.</p>`:ks.length?`${multi()?'<p class="hint" style="margin-top:0">Eine Bewässerung kann Bereiche in mehreren Zonen giessen.</p>':''}<div class="chips">${ks.map(k=>chip((s.zones||[]).includes(k),'sysZone',i+':'+k,ZONE_EMOJI[kk(k)][0]+' '+kName(k))).join('')}</div>`:'<p class="hint">Lege zuerst einen Bereich an.</p>'}${hidIn?'<p class="hint">Im Haus gehen nur Tropfbewässerung oder von Hand.</p>':''}<div>${btn(drawn?'Im Plan bearbeiten':'Stattdessen im Plan einzeichnen','sysDraw',i,'link')}</div>
+    return [`${SYS_EMOJI[s.type]} ${esc(s.name||IRR_NAMES[s.type])}`,`<div class="row">${sel('type','Art',SYS_TYPES.map(t=>[t,IRR_NAMES[t]]))}${field('Name',inp('sy_name',s.name,`type="text" maxlength="40" data-sys="${i}:name" placeholder="${IRR_NAMES[s.type]}"`),'sy_name')}</div>
+    ${man?'':`<div class="row" style="margin-top:10px">${field('Modell (optional)',inp('sy_model',s.model||'',`type="text" maxlength="40" data-sys="${i}:model" placeholder="z. B. MD40"`),'sy_model')}${isSpray(s.type)?n('reach','Reichweite (m)','min="1" max="30" step="0.5" placeholder="'+REACH[s.type]+'"'):''}</div>`}
+    ${man?'':`<h3>Wo steht sie im Plan?</h3>${pickRow(false,'sysDraw',i,'🗺️',drawn?'Im Plan bearbeiten':'Im Plan einzeichnen',isSpray(s.type)?'Regner setzen, die App zeigt die Reichweite':'Fläche markieren, die der Schlauch nass macht')}`}
+    <h3>Welche Bereiche giesst sie?</h3>${drawn?`<p class="hint">Im Plan eingezeichnet: ${servesText(s,i)}.</p>`:ks.length?`${multi()?'<p class="hint" style="margin-top:0">Eine Bewässerung kann Bereiche in mehreren Zonen giessen.</p>':''}<div class="chips">${ks.map(k=>chip((s.zones||[]).includes(k),'sysZone',i+':'+k,ZONE_EMOJI[kk(k)][0]+' '+kName(k))).join('')}</div>`:'<p class="hint">Lege zuerst einen Bereich an.</p>'}${hidIn?'<p class="hint">Im Haus gehen nur Tropfbewässerung oder von Hand.</p>':''}
     ${man?'':`<h3>Wie viel Wasser kommt heraus?</h3>${fold('So geht der Eimertest (2 Min.)',BUCKET)}${BUCKET_WHY}<div class="row">${n('bucket','10-Liter-Eimer voll in (Sek.)','min="1" max="600"')}${n('covered','Bewässerte Fläche (m²)','min="1" max="5000"')}</div>${bucketHint(s)}${fold('Genauer bei Regnern: Dosentest (20 Min.)',CANS)}
     <h3>Wochenplan (optional)</h3><div class="row">${n('days','Tage pro Woche','min="0" max="7"')}${n('mins','Minuten pro Lauf','min="0" max="240"')}${field('Startzeit',inp('sy_start',s.start,`type="text" placeholder="05:30" data-sys="${i}:start"`),'sy_start')}</div>
     ${fold('Weitere Angaben',`<div class="row">${sel('ctrl','Steuerung',[['none','Von Hand ein- und ausschalten'],['timer','Zeitschaltuhr'],['rain','Zeitschaltuhr mit Regensensor'],['smart','Bodenfeuchtesensor']])}${n('rate','Wasserleistung (mm pro Stunde)','min="0.5" max="60" step="0.5"')}${n('nzones','Ventile / Kreise','min="1" max="12"')}</div>`,!!s.rate||s.nzones>1||(s.ctrl&&s.ctrl!=='none'))}`}
@@ -1765,6 +1848,7 @@ const SHEETS={
     i=plantIdx(i);const neu=i==='new',p=neu?plantDraft:S.plants[+i];if(!p)return null;const ks=watered(),cur=String(p.z||'').includes('~')?p.z:K(S.zi,p.z);
     return [neu?'Pflanze eintragen':esc(p.name),`<div class="row">${field('Name',inp('plName',p.name,`type="text" maxlength="40" autocomplete="off" placeholder="${PH[p.kind]||'z. B. Rose'}"`),'plName')}${field('Art',`<select id="plKind" data-phk="1">${KINDS.map(([v,t])=>`<option value="${v}"${p.kind===v?' selected':''}>${v} ${t}</option>`).join('')}</select>`,'plKind')}</div>
     ${p.r==null&&ks.length?`<div class="row" style="margin-top:10px">${field('Bereich',`<select id="plZone">${ks.map(k=>`<option value="${k}"${cur===k?' selected':''}>${kName(k)}</option>`).join('')}</select>`,'plZone')}</div>`:''}
+    ${!neu&&p.kind==='🌳'&&p.r!=null?`<div class="arearow" style="margin-top:10px"><label for="plD">Krone, Durchmesser</label>${numInp('plD',p.d||4,`min="1" max="30" step="0.5" data-treed="${S.zi}~${i}"`)}<span>m</span></div><p class="hint" style="margin:4px 4px 0">Junger Baum etwa 2 m, älterer Obstbaum 4–6 m, grosse Linde oder Buche 10 m und mehr.</p>`:''}
     <label class="checkline" style="margin-top:10px"><input type="checkbox" id="plNew"${p.isNew?' checked':''}> Neu gepflanzt (jünger als 1 Jahr)</label><p class="err" id="plErr" role="alert"></p><div class="stack">${btn(neu?'Hinzufügen':'Speichern','plantSave',i,'primary')}${neu?'':btn('Pflanze entfernen','plantDel',i,'link danger')}</div>`];
   },
   week(i){
@@ -1916,7 +2000,7 @@ function arm(el,text){if(armed===el)return true;armed=el;el.textContent=text;set
 function dropDone(p){if(S.today)Object.keys(S.today.done).forEach(k=>{if(k.startsWith(p))delete S.today.done[k]})}
 const actions={
   noop(){},closeSheet,
-  tab(v){tab=v;recheck=false;render(true);if(v==='wetter'||v==='heute')loadWx()},
+  tab(v){tab=v;recheck=false;if(v==='zonen'&&!DEMO&&!S.zSeen){S.zSeen=true;save()}render(true);if(v==='wetter'||v==='heute')loadWx()},
   sheet(v){const i=v.indexOf(':');openSheet(i<0?v:v.slice(0,i),i<0?'':v.slice(i+1))},
   add(){openSheet('add')},
   start(){S.started=true;save();actions.wizAt(1)},
@@ -2023,31 +2107,40 @@ const actions={
   irrZone(i){i=+i;if(!S.zones[i])return;closeSheet();S.zi=i;geom();wiz={step:3,part:'irr',only:'irr',single:true,picks:{},rooms:[],sel:[],asg:{},asgU:{},n:0,inside:false,names:[]};wizEnter();view='wiz';render(true)},
   irrHand(i){const Z=S.zones[+i];if(!Z)return;Z.irrSet=true;if(S.hasIrr==null)S.hasIrr=S.systems.length>0;save();closeSheet();render();toast('Gespeichert: In «'+Z.name+'» giesst du von Hand.')},
   planZ(i){if(S.zones[+i]){if(S.zi!==+i)UNDO.length=0;S.zi=+i;geom()}openPlan('z')},
-  zoneAdd(kind){
+  zoneAdd(kind,el,given){
     if(S.zones.length>=6){toast('Es sind höchstens 6 Zonen möglich.');return}
-    const nm=(($('znNew')||{}).value||'').trim()||(kind==='in'?'Im Haus':'Zone '+(S.zones.length+1));
+    const nm=(given||($('znNew')||{}).value||'').trim()||(kind==='in'?'Im Haus':'Zone '+(S.zones.length+1));
     const z=mkZone(kind==='in'?'Im Haus':nm,kind);
     if(kind==='in'){S.zones.push(z)}else{const j=S.zones.findIndex(x=>x.kind==='in');if(j<0)S.zones.push(z);else{const map=S.zones.map((x,i)=>i<j?i:i+1);remapZones(map);S.zones.splice(j,0,z)}}
     S.zi=S.zones.indexOf(z);normalizeState();save();render();zpicks={};zrooms=null;openSheet(kind==='in'?'rooms':'zonesList',String(S.zi));
   },
+  zoneQuick(v){const [kind,n]=v.split('|');actions.zoneAdd(kind,null,n)},
   zoneDel(i,el){
     i=+i;if(S.zones.length<2||!arm(el,'Nochmals tippen: Zone mit allen Bereichen entfernen'))return;
     const map=S.zones.map((x,j)=>j<i?j:j===i?-1:j-1);remapZones(map);
     S.zones.splice(i,1);S.zi=0;normalizeState();UNDO.length=0;save();closeSheet();render();toast('Zone entfernt');
   },
-  plan(v){openPlan(v)},planMode(v){planMode=v;render()},tool(v){tool=v;plantDraft=null;render()},itool(v){itool=v;render()},tpl(){tplOn=!tplOn;render()},
-  undo(){const u=UNDO.pop();if(!u)return;const o=JSON.parse(u);geom();if(o.c.length!==GC*GR){UNDO.length=0;planInfo();return}S.cells=o.c;S.icells=o.i;S.plants=o.p;save();drawGrid()},
+  plan(v){openPlan(v)},planMode(v){planMode=v;render()},tool(v){tool=v;if(!(v==='tree'&&plantDraft&&plantDraft.kind==='🌳'))plantDraft=null;render()},itool(v){itool=v;ihead=false;render()},ihead(){const s=S.systems[parseInt(itool)-1];if(!s){toast('Wähle zuerst eine Bewässerung.');return}ihead=!ihead;render()},tpl(){tplOn=!tplOn;render()},
+  undo(){const u=UNDO.pop();if(!u)return;const o=JSON.parse(u);geom();if(o.c.length!==GC*GR){UNDO.length=0;planInfo();return}S.cells=o.c;S.icells=o.i;S.plants=o.p;if(o.h)S.zones[S.zi].heads=o.h;save();drawGrid()},
   planDone(){if(ready()){S.started=true}plantDraft=null;save();const back=wiz&&wiz.step===3&&wiz.fromPlan;view=back?'wiz':'main';if(!back)tab=ready()||S.started?'zonen':'heute';render(true);loadWx();nextStep(S.zi)},
   irrOn(){S.hasIrr=true;save();render()},
   sysAdd(t){if(t==='manual'&&!S.systems.length){S.hasIrr=false;save();closeSheet();render();toast('Gut, die App rechnet in Giesskannen.');return}const i=addSystem(t,guessZones(t));if(i<0)return;render();if(view==='plan'){itool=String(i+1);closeSheet();render()}else openSheet('sys',i)},
   sysZone(v){const [i,k]=v.split(':'),s=S.systems[+i];if(!s)return;s.zones=(s.zones||[]).includes(k)?s.zones.filter(x=>x!==k):[...(s.zones||[]),k];save();refresh()},
-  sysDraw(i){itool=String(+i+1);const d=S.zones.findIndex(z=>z.kind!=='in'&&(z.icells||[]).some(v=>v===+i+1));if(d>=0){S.zi=d;geom()}openPlan('i')},
+  sysDraw(i){itool=String(+i+1);ihead=isSpray((S.systems[+i]||{}).type)&&!S.zones.some(z=>(z.heads||[]).some(h=>h.s===+i+1));const d=S.zones.findIndex(z=>z.kind!=='in'&&(z.icells||[]).some(v=>v===+i+1));if(d>=0){S.zi=d;geom()}openPlan('i')},
   sysDel(i,el){
-    if(!arm(el,'Nochmals tippen zum Entfernen'))return;i=+i;UNDO.length=0;S.systems.splice(i,1);S.zones.forEach(z=>{z.icells=(z.icells||[]).map(v=>!v||v===i+1?'':v>i+1?v-1:v)});
+    if(!arm(el,'Nochmals tippen zum Entfernen'))return;i=+i;UNDO.length=0;S.systems.splice(i,1);S.zones.forEach(z=>{z.icells=(z.icells||[]).map(v=>!v||v===i+1?'':v>i+1?v-1:v);z.heads=(z.heads||[]).filter(h=>h.s!==i+1).map(h=>({...h,s:h.s>i+1?h.s-1:h.s}))});
     itool='1';dropDone('s:');if(!S.systems.length)S.hasIrr=false;save();closeSheet();render();
   },
-  plantPick(v){const c=COMMON[+v];plantDraft={name:c?c[0]:'',kind:c?c[1]:'🌿',isNew:false,z:guessPlantZone(c?c[1]:'🌿')};openSheet('plant','new')},
+  plantPick(v){const c=v==='own'?null:COMMON[+v];plantDraft={name:c?c[0]:'',kind:c?c[1]:'🌿',isNew:false,z:guessPlantZone(c?c[1]:'🌿')};openSheet('plant','new')},
   plantIn(key){const k=kk(key);S.zi=kz(key);geom();plantDraft={name:'',kind:k==='tree'?'🌳':k==='veg'?'🥕':potK(k)?'🪴':'🌿',isNew:false,z:K(S.zi,k),back:sheet&&sheet.name==='planCheck'?sheet.arg:null};openSheet('plant','new')},
+  binfoAdd(v){const [key,x]=v.split('|');S.zi=kz(key);geom();const Z=S.zones[S.zi],k=kk(key);Z.info[k]=Z.info[k]||{};const l=String(Z.info[k].names||'').split(/,\s*/).filter(Boolean);const j=l.indexOf(x);if(j>=0)l.splice(j,1);else l.push(x);Z.info[k].names=l.join(', ');save();drawSheet();render()},
+  plantLib(how){
+    const v=($('plLib')||{}).value;if(!v){$('plLibErr').textContent='Bitte wähle eine Pflanze.';return}
+    const [gi,j]=v.split('|'),[kind,,list]=PLIB[+gi],name=list[+j],w=$('plWhere');if(w){S.zi=+w.value;geom()}
+    const inside=S.zones[S.zi].kind==='in';
+    if(how==='plan'&&!inside){plantDraft={name,kind,isNew:false};tool=kind==='🌳'?'tree':'plant';closeSheet();openPlan('z');if(!sheet)toast('Tippe auf die Stelle, wo «'+name+'» steht.');return}
+    plantDraft={name,kind,isNew:false,z:guessPlantZone(kind)};openSheet('plant','new');
+  },
   plantOnPlan(){tool='plant';plantDraft=null;openPlan('z')},
   plantSave(i){
     i=plantIdx(i);const name=$('plName').value.trim();if(!name){$('plErr').textContent='Bitte gib einen Namen ein.';return}
@@ -2057,7 +2150,7 @@ const actions={
     const moved=to!==S.zi;pushUndo();if(i!=='new')S.plants.splice(+i,1);if(moved){S.zi=to;geom()}if(i==='new'||moved)S.plants.push(p);else S.plants.splice(+i,0,p);
     const back=base&&base.back;plantDraft=null;save();closeSheet();render();if(back!=null&&back!=='')openSheet('planCheck',String(back));
   },
-  plantDel(i,el){if(!arm(el,'Nochmals tippen zum Entfernen'))return;i=plantIdx(i);pushUndo();S.plants.splice(+i,1);save();closeSheet();render()},
+  plantDel(i,el){if(!arm(el,'Nochmals tippen zum Entfernen'))return;i=plantIdx(i);pushUndo();const pd=S.plants[+i];if(pd&&pd.under)stampTree(pd,false);S.plants.splice(+i,1);if(view==='plan')setTimeout(drawGrid,0);save();closeSheet();render()},
   nameSet(){ui.name=$('nameIn').value.trim();saveUi();closeSheet();render()},
   dz(v){DZ.open(v)},
   theme(v){ui.theme=v;saveUi();applyTheme();refresh()},
@@ -2081,11 +2174,13 @@ const actions={
 };
 let sizeFmt=null;
 const checkWx=f=>({f24:f.f24||0,f23:f.f23||0,f47:f.f47||0,tmax:f.tmax,tmin:f.tmin,wind:f.wind||0,at:f.at||'',man:!!f.man});
-function guessPlantZone(kind){const ks=watered(),w={'🌳':['tree'],'🌿':['shrub'],'🌸':['bed','dry'],'🥕':['veg','bed'],'🌱':['veg','bed'],'🪴':['pot','bed']}[kind]||[];for(const b of w){const f=ks.find(k=>kk(k)===b);if(f)return f}return ks[0]}
+function guessPlantZone(kind){const all=watered(),here=all.filter(k=>kz(k)===S.zi),ks=here.length?here.concat(all.filter(k=>kz(k)!==S.zi)):all,w={'🌳':['tree'],'🌿':['shrub'],'🌸':['bed','dry'],'🥕':['veg','bed'],'🌱':['veg','bed'],'🪴':['pot','bed']}[kind]||[];for(const b of w){const f=ks.find(k=>kk(k)===b);if(f)return f}return ks[0]}
 document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-action]');if(b&&!b.disabled)actions[b.dataset.action](b.dataset.value||'',b)});
 document.addEventListener('input',e=>{const d=e.target.dataset;if(d.roomn){const [pre,i]=d.roomn.split('|'),l=pre==='w'?wiz.rooms:zrooms;if(l&&l[+i])l[+i].n=e.target.value}if(d.pick){const pk=sheet?zpicks:wiz.picks;pk[d.pick]=e.target.value;const ps=$('pickSum');if(ps)ps.textContent=pickSum(pk)}if(d.wzname&&wiz)wiz.names[+d.wzname]=e.target.value});
 document.addEventListener('change',e=>{
   const t=e.target,d=t.dataset;
+  if(d.binfo){const [key,f]=d.binfo.split(':');S.zi=kz(key);geom();const Z=S.zones[S.zi],k=kk(key);Z.info[k]=Z.info[k]||{};Z.info[k][f]=t.value.trim().slice(0,80);save();refresh()}
+  if(d.treed){const [z,j]=d.treed.split('~');S.zi=+z;geom();const p=S.plants[+j],v=clampN(t.value,1,30);if(p&&v){pushUndo();stampTree(p,false);p.d=v;treeD=v;stampTree(p,true);save();if(view==='plan')drawGrid();else refresh()}}
   if(d.phk){const n=$('plName');if(n)n.placeholder=PH[t.value]||''}
   if(d.wasg&&wiz){wiz.asg[d.wasg]=t.value;wiz.asgU[d.wasg]=1}
   if(d.rmname){const zi=kz(d.rmname),k=kk(d.rmname),Z=S.zones[zi],v=t.value.trim();if(Z&&v){Z.rooms[k]=v;save();refresh()}else t.value=(Z&&Z.rooms[k])||''}
