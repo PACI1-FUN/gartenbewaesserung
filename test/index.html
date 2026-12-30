@@ -1275,14 +1275,14 @@ function vWelcome(){
   return `<div class="welcome"><div class="art">${art('go')}</div><div class="copy"><div class="dz-markrow"><div class="mark">${MARK}DAYEZO</div>${DZ.chip()}</div><h1>Weder zu viel noch zu wenig giessen 🌱</h1><p>Jeden Morgen eine klare Ansage für jede Ecke deines Gartens. Das Wetter rechnet die App selbst ein.</p><div class="pills"><span>⏱️ Start in 2 Min.</span><span>🌦️ Wetter inklusive</span><span>💧 Wasser sparen</span></div></div>
   <div class="foot">${btn('Meinen Garten einrichten','start','','primary')}${btn('🏡 Beispielgarten ansehen','demo')}<div style="display:flex;justify-content:center;flex-wrap:wrap">${btn('So funktioniert’s','sheet','guide','link')}${btn('Gesicherten Garten laden','sheet','import','link')}</div></div></div>`;
 }
-const QUICK=[['lawn','Rasen','Durstig im Sommer',100],['bed','Beet','Stauden, Blumen',15],['veg','Gemüse','Und Kräuter',10],['shrub','Hecke','Sträucher',15],['tree','Bäume','Tiefe Wurzeln',10],['dry','Trockenes','Lavendel, Rosmarin',5]];
+const QUICK=[['lawn','Rasen','Durstig im Sommer',100],['lawnS','Rasen empfindlich','Schatten, Hang, neu',10],['bed','Beet','Stauden, Blumen',15],['veg','Gemüse','Und Kräuter',10],['shrub','Hecke','Sträucher',15],['tree','Bäume','Tiefe Wurzeln',10],['dry','Trockenes','Lavendel, Rosmarin',5]];
 const QUICK_IN=[['pot','Zimmerpflanzen','In Töpfen',6],['veg','Kräuter','Auf dem Fensterbrett',.5],['dry','Kakteen','Und Sukkulenten',.5]];
 const quickList=()=>S.zones[S.zi].kind==='in'?QUICK_IN:QUICK.concat([['pot','Kübel','Töpfe auf Terrasse',4]]);
 const quickArea=k=>(quickList().find(q=>q[0]===k)||[0,0,0,10])[3];
 const pickSum=p=>{const a=Object.entries(p).filter(([k])=>!potK(k)).reduce((x,[k,v])=>x+(parseFloat(String(v).replace(',','.'))||0),0),n=Object.entries(p).filter(([k])=>potK(k)).reduce((x,[,v])=>x+(parseInt(v)||0),0);return [a?m2(a):'',n?n+' Töpfe':''].filter(Boolean).join(' · ')||'–'};
 function zonePicker(picks,act){
   return `<div class="tiles">${quickList().map(([k,n,s])=>`<button type="button" class="gopt ${picks[k]!=null?'on':''}" aria-pressed="${picks[k]!=null}" data-action="${act}" data-value="${k}"><span class="e" aria-hidden="true">${ZONE_EMOJI[k][0]}</span>${n}<small>${s}</small></button>`).join('')}</div>
-  ${Object.keys(picks).length?`<h2 class="sec">Ungefähre Fläche</h2>${Object.entries(picks).map(([k,v])=>`<div class="arearow"><label for="ar_${k}">${ZONE_EMOJI[k][0]} ${k==='pot'?'Anzahl Töpfe':ZONES[k].n}</label>${numInp('ar_'+k,v,`min="${k==='pot'?1:.1}" max="10000" step="any" data-pick="${k}"`)}<span>${k==='pot'?'Stk.':'m²'}</span></div>`).join('')}<p class="arearow" style="margin-top:6px;font-weight:800"><span style="flex:1">Zusammen</span><span id="pickSum">${pickSum(picks)}</span></p><p class="hint" style="margin:8px 4px 0">${S.zones[S.zi].kind==='in'?'Schätzen genügt. Ein Fensterbrett mit Kräutern ist etwa 0,5 m².':'Schätzen genügt: 5 × 8 Schritte sind etwa 40 m².'}</p>`:''}`;
+  ${Object.keys(picks).length?`<h2 class="sec">Ungefähre Fläche</h2>${Object.entries(picks).map(([k,v])=>`<div class="arearow"><label for="ar_${k}">${ZONE_EMOJI[k][0]} ${k==='pot'?'Anzahl Töpfe':ZONES[k].n}</label>${numInp('ar_'+k,v,`min="${k==='pot'?1:.1}" max="10000" step="any" data-pick="${k}"`)}<span>${k==='pot'?'Stk.':'m²'}</span></div>`).join('')}<p class="arearow" style="margin-top:6px;font-weight:800"><span style="flex:1">Zusammen</span><span id="pickSum">${pickSum(picks)}</span></p>${picks.lawn!=null&&picks.lawnS!=null?'<p class="hint" style="margin:4px 4px 0">Die empfindliche Stelle ist Teil des Rasens: ihre Fläche wird beim Rasen abgezogen.</p>':''}<p class="hint" style="margin:8px 4px 0">${S.zones[S.zi].kind==='in'?'Schätzen genügt. Ein Fensterbrett mit Kräutern ist etwa 0,5 m².':'Schätzen genügt: 5 × 8 Schritte sind etwa 40 m².'}</p>`:''}`;
 }
 const ZCOUNT=[[1,'🏡','Ein Garten','Alles an einem Ort'],[2,'🏘️','Zwei Teile','Vor und hinter dem Haus'],[3,'🌳','Drei Teile','Zum Beispiel auch daneben'],[0,'🪟','Kein Garten','Nur Pflanzen im Haus']];
 const ZDEF=[['Garten'],['Vor dem Haus','Hinter dem Haus'],['Vor dem Haus','Hinter dem Haus','Neben dem Haus']];
@@ -1696,7 +1696,7 @@ function gridDown(e){
   }
   // Ein Feld mit derselben Farbe nochmals antippen: dieser Strich entfernt
   paintErase=planMode==='z'?(tool!=='erase'&&S.cells[i]===tool):(itool!=='erase'&&S.icells[i]===parseInt(itool));
-  pushUndo();painting=true;paintAt(i);
+  pushUndo();lawnSBefore=planMode==='z'?(drawnAreas().lawnS||0):null;painting=true;paintAt(i);
 }
 function paintAt(i){
   if(i===null)return;const g=geom();if(!inGarden(i,g))return;
@@ -1704,7 +1704,17 @@ function paintAt(i){
   else{if(!activeSystems().length)return;S.icells[i]=itool==='erase'||paintErase?'':parseInt(itool)}
   styleCell($('grid').children[i],i,g);planInfo();
 }
-['pointerup','pointercancel'].forEach(t=>addEventListener(t,()=>{if(painting){painting=false;save()}}));
+// Nach jedem Strich: Wird die empfindliche Rasenstelle grösser, sinkt die angegebene Rasenfläche um gleich viel
+let lawnSBefore=null;
+function lawnSync(){
+  if(lawnSBefore==null||planMode!=='z')return;const d=drawnAreas(),now=d.lawnS||0,had=Math.max(lawnSBefore,S.areas.lawnS||0),delta=Math.round((now-had)*10)/10;lawnSBefore=null;
+  // Nur was über die bisherige Angabe hinaus dazukommt, geht vom Rasen ab
+  if(delta<=0)return;
+  if(S.areas.lawn!=null)S.areas.lawn=Math.max(1,Math.round((S.areas.lawn-delta)*10)/10);
+  S.areas.lawnS=Math.round(now*10)/10;
+  const a=$('pg_lawn');if(a&&S.areas.lawn!=null)a.value=S.areas.lawn;const b=$('pg_lawnS');if(b)b.value=S.areas.lawnS||'';
+}
+['pointerup','pointercancel'].forEach(t=>addEventListener(t,()=>{if(painting){painting=false;lawnSync();save();planInfo()}}));
 addEventListener('resize',sizeGrid);
 
 /* Rahmen */
@@ -2019,7 +2029,11 @@ function setLoc(L){
 }
 function stepItem(k){if(k==='r24'||k==='r27')openSheet('rain',k);else if(k==='last')openSheet('last');else openSheet('soil',k.slice(2))}
 function afterItem(){save();closeSheet();render()}
-function addZones(picks){Object.entries(picks).forEach(([k,v])=>{
+// Die empfindliche Rasenstelle ist Teil des Rasens: ihre Fläche wird beim Rasen abgezogen
+const num=v=>parseFloat(String(v==null?'':v).replace(',','.'))||0;
+function lawnShift(o,delta){if(o.lawn==null||!delta)return;o.lawn=Math.max(1,Math.round((num(o.lawn)-delta)*10)/10)}
+function addZones(picks){
+  if(picks.lawnS!=null&&picks.lawn==null&&S.areas.lawn!=null&&S.areas.lawnS==null&&!drawnAreas().lawn)S.areas.lawn=Math.max(1,Math.round((S.areas.lawn-num(picks.lawnS))*10)/10);Object.entries(picks).forEach(([k,v])=>{
   if(k==='pot'){const n=Math.round(clampN(v,1,500)||quickArea(k));S.areas.pot=Math.round(n*POT*100)/100;S.dims.pot={n}}
   else S.areas[k]=clampN(v,.1,10000)||quickArea(k)});S.started=true;save()}
 function wizAdvance(){
@@ -2101,7 +2115,7 @@ const actions={
       wiz.step=S.zones.some(z=>z.kind!=='in')?2:1;render(true);return}
     wiz.step--;render(true)},
   wizClose(){view='main';tab='heute';locList=null;locMsg='';render(true)},
-  wizPick(k){if(wiz.picks[k]!=null)delete wiz.picks[k];else wiz.picks[k]=k==='pot'?((S.dims.pot||{}).n||quickArea(k)):(S.areas[k]||quickArea(k));render()},
+  wizPick(k){if(wiz.picks[k]!=null){if(k==='lawnS')lawnShift(wiz.picks,-num(wiz.picks[k]));delete wiz.picks[k]}else{wiz.picks[k]=k==='pot'?((S.dims.pot||{}).n||quickArea(k)):(S.areas[k]||quickArea(k));if(k==='lawnS')lawnShift(wiz.picks,num(wiz.picks[k]))}render()},
   wizIrr(c){
     const inside=S.zones[S.zi].kind==='in';
     if(wiz.sel.includes(c))wiz.sel=wiz.sel.filter(x=>x!==c);else{
@@ -2174,7 +2188,7 @@ const actions={
     const snap=snapshotSheet();S.garden.w=w;S.garden.l=l;if(sizeFmt)S.garden.format=sizeFmt;sizeFmt=null;S.sized=true;UNDO.length=0;reflow(snap);save();closeSheet();if(view==='plan')prefillPlan();render();
   },
   zonesList(v){zpicks={};openSheet('zonesList',v==null?'':String(v))},
-  zPick(k){if(zpicks[k]!=null)delete zpicks[k];else zpicks[k]=k==='pot'?((S.dims.pot||{}).n||quickArea(k)):(Math.round((areaOf()[k]||quickArea(k))*10)/10);drawSheet()},
+  zPick(k){if(zpicks[k]!=null){if(k==='lawnS')lawnShift(zpicks,-num(zpicks[k]));delete zpicks[k];drawSheet();return}zpicks[k]=k==='pot'?((S.dims.pot||{}).n||quickArea(k)):(Math.round((areaOf()[k]||quickArea(k))*10)/10);if(k==='lawnS')lawnShift(zpicks,num(zpicks[k]));drawSheet()},
   zAdd(){const d=drawnAreas(),dr=Object.keys(zpicks).filter(k=>d[k]);addZones(zpicks);closeSheet();if(view==='wiz'){view='main';tab='heute'}render();loadWx();
     if(!nextStep(S.zi))toast(dr.length?ZONES[dr[0]].n+' ist schon im Plan. Es gilt die gezeichnete Fläche.':'Hinzugefügt')},
   zDel(key,el){if(!arm(el,'Nochmals tippen zum Entfernen'))return;S.zi=kz(key);geom();const k=kk(key);key=K(S.zi,k);pushUndo();S.cells=S.cells.map(z=>z===k?'':z);delete S.areas[k];delete S.areaOk[k];delete S.dims[k];S.plants=S.plants.filter(p=>p.r!=null||p.z!==k);S.systems.forEach(s=>{s.zones=(s.zones||[]).filter(x=>x!==key)});dropDone('z:'+key);save();closeSheet();render()},
@@ -2296,7 +2310,7 @@ let sizeFmt=null;
 const checkWx=f=>({f24:f.f24||0,f23:f.f23||0,f47:f.f47||0,tmax:f.tmax,tmin:f.tmin,wind:f.wind||0,at:f.at||'',man:!!f.man});
 function guessPlantZone(kind){const all=watered(),here=all.filter(k=>kz(k)===S.zi),ks=here.length?here.concat(all.filter(k=>kz(k)!==S.zi)):all,w={'🌳':['tree'],'🌿':['shrub'],'🌸':['bed','dry'],'🥕':['veg','bed'],'🌱':['veg','bed'],'🪴':['pot','bed']}[kind]||[];for(const b of w){const f=ks.find(k=>kk(k)===b);if(f)return f}return ks[0]}
 document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-action]');if(b&&!b.disabled)actions[b.dataset.action](b.dataset.value||'',b)});
-document.addEventListener('input',e=>{const d=e.target.dataset;if(d.roomn){const [pre,i]=d.roomn.split('|'),l=pre==='w'?wiz.rooms:zrooms;if(l&&l[+i])l[+i].n=e.target.value}if(d.pick){const pk=sheet?zpicks:wiz.picks;pk[d.pick]=e.target.value;const ps=$('pickSum');if(ps)ps.textContent=pickSum(pk)}if(d.wzname&&wiz)wiz.names[+d.wzname]=e.target.value});
+document.addEventListener('input',e=>{const d=e.target.dataset;if(d.roomn){const [pre,i]=d.roomn.split('|'),l=pre==='w'?wiz.rooms:zrooms;if(l&&l[+i])l[+i].n=e.target.value}if(d.pick){const pk=sheet?zpicks:wiz.picks;if(d.pick==='lawnS'){lawnShift(pk,num(e.target.value)-num(pk.lawnS));const l=$('ar_lawn');if(l&&pk.lawn!=null)l.value=pk.lawn}pk[d.pick]=e.target.value;const ps=$('pickSum');if(ps)ps.textContent=pickSum(pk)}if(d.wzname&&wiz)wiz.names[+d.wzname]=e.target.value});
 document.addEventListener('change',e=>{
   const t=e.target,d=t.dataset;
   if(d.binfo){const [key,f]=d.binfo.split(':');S.zi=kz(key);geom();const Z=S.zones[S.zi],k=kk(key);Z.info[k]=Z.info[k]||{};Z.info[k][f]=t.value.trim().slice(0,80);save();refresh()}
@@ -2306,7 +2320,7 @@ document.addEventListener('change',e=>{
   if(d.rmname){const zi=kz(d.rmname),k=kk(d.rmname),Z=S.zones[zi],v=t.value.trim();if(Z&&v){Z.rooms[k]=v;save();refresh()}else t.value=(Z&&Z.rooms[k])||''}
   if(d.zn!=null){const Z=S.zones[+d.zn];if(Z){Z.name=t.value.trim()||Z.name;t.value=Z.name;save();refresh()}}
   if(d.pots){S.zi=kz(d.pots);geom();const v=Math.round(clampN(t.value,1,500)||0);if(v){S.dims.pot={n:v};S.areas.pot=Math.round(v*POT*100)/100;S.areaOk.pot=true;save();refresh();toast(v+(v===1?' Topf':' Töpfe'))}else t.value=potsOf(d.pots)}
-  if(d.area){S.zi=kz(d.area);geom();const ak=kk(d.area),v=clampN(t.value,.1,10000);if(v){S.areas[ak]=v;(S.areaOk=S.areaOk||{})[ak]=true;if(S.dims)delete S.dims[ak];save();if(view==='plan')planInfo();else refresh();const l=$('zLen'),w=$('zWid');if(l)l.value='';if(w)w.value='';if(view==='plan')toast('Angabe gespeichert: '+ZONES[ak].n.replace(' (Lavendel …)','')+' '+m2(v))}else t.value=S.areas[ak]!=null?Math.round(S.areas[ak]*10)/10:''}
+  if(d.area){S.zi=kz(d.area);geom();const ak=kk(d.area),v=clampN(t.value,.1,10000);if(v&&ak==='lawnS'&&S.areas.lawn!=null&&!drawnAreas().lawn){const o=S.areas.lawn;S.areas.lawn=Math.max(1,Math.round((o-(v-num(S.areas.lawnS)))*10)/10);const pl=$('pg_lawn');if(pl)pl.value=S.areas.lawn;setTimeout(()=>toast('Rasen angepasst: '+m2(S.areas.lawn)),900)}if(v){S.areas[ak]=v;(S.areaOk=S.areaOk||{})[ak]=true;if(S.dims)delete S.dims[ak];save();if(view==='plan')planInfo();else refresh();const l=$('zLen'),w=$('zWid');if(l)l.value='';if(w)w.value='';if(view==='plan')toast('Angabe gespeichert: '+ZONES[ak].n.replace(' (Lavendel …)','')+' '+m2(v))}else t.value=S.areas[ak]!=null?Math.round(S.areas[ak]*10)/10:''}
   if(d.dim){
     const [key,f]=d.dim.split(':');S.zi=kz(key);geom();const k=kk(key),v=t.value===''?null:clampN(t.value,0.5,200);
     if(t.value!==''&&v===null){toast('Bitte einen Wert zwischen 0,5 und 200 m eintragen.');t.value='';return}
