@@ -1552,12 +1552,12 @@ const servesText=(s,i)=>{const o=[];S.zones.forEach((Z,zi)=>withZone(zi,()=>{con
 function zoneBlock(i){
   const Z=S.zones[i];
   return withZone(i,()=>{
-    const a=areaOf(),ks=Object.keys(a).filter(k=>ZONES[k].watered),drawn=S.cells.some(Boolean),inside=Z.kind==='in';
+    const a=areaOf(),ks=Object.keys(a).filter(k=>ZONES[k].watered),drawn=S.cells.some(Boolean),inside=Z.kind==='in',R0=!multi()&&!recheck&&!DEMO?todayResult():null;
     const line=inside?'Im Haus · ohne Regen und Wetter':SOIL[S.garden.soil].n[0].toUpperCase()+SOIL[S.garden.soil].n.slice(1)+' · '+SUN[S.garden.sun]+(drawn?' · '+S.garden.w+' × '+S.garden.l+' m':'');
     return (multi()?sec((inside?'🪴 ':'')+esc(Z.name),ks.length?ks.length+(ks.length===1?' Bereich':' Bereiche'):''):sec('Bereiche',ks.length?ks.length+'':''))
     +'' 
     +(drawn?`<div style="margin:8px 0"><button type="button" class="mini" data-action="planZ" data-value="${i}">${miniPlan()}<b>Plan ansehen und bearbeiten</b></button></div>`:'')
-    +ks.map(k=>{const key=K(i,k),s=zoneSys(key).sys;return card({e:ZONE_EMOJI[k][0],tone:ZONE_EMOJI[k][1],title:bName(i,k),line:(infoText(i,k)?esc(infoText(i,k))+' · ':'')+sizeText(key)+' · '+(s?esc(s.name||IRR_NAMES[s.type]):'Von Hand'),act:'sheet',val:'zone:'+key})}).join('')
+    +ks.map(k=>{const key=K(i,k),s=zoneSys(key).sys,zr=R0&&R0.zr.find(z=>z.k===key),st=zr?(zr.status==='go'?'heute giessen':zr.status==='stop'?'nicht giessen':'nächstes Mal '+inDays(zr.daysNext))+' · ':'';return card({e:ZONE_EMOJI[k][0],tone:ZONE_EMOJI[k][1],title:bName(i,k),line:st+(infoText(i,k)?esc(infoText(i,k))+' · ':'')+sizeText(key)+' · '+(s?esc(s.name||IRR_NAMES[s.type]):'Von Hand'),act:'sheet',val:'zone:'+key,st:zr&&zr.status==='go'?'due':''})}).join('')
 
     +(needsIrr(i)?card({e:'💦',tone:'sky',title:'Wie giesst du hier?',line:'Nächster Schritt · Bewässerung angeben',act:'sheet',val:'irrAsk:'+i,st:'due'}):'')
     +(planIssues(i).length?card({e:'🗺️',tone:'sun',title:'Plan prüfen',line:'Plan und Angaben passen noch nicht zusammen',act:'sheet',val:'planCheck:'+i,st:'due'}):'')
@@ -1568,6 +1568,7 @@ function zoneBlock(i){
 function zonesTop(){
   const outs=S.zones.filter(z=>z.kind!=='in'),hasIn=S.zones.some(z=>z.kind==='in'),names=S.zones.map(z=>z.name);
   const quick=['Vor dem Haus','Hinter dem Haus','Neben dem Haus','Vorgarten','Terrasse','Balkon'].filter(n=>!names.includes(n)).slice(0,3);
+  if(!multi())return '';// eine Zone = der Garten: keine eigene Zonenliste
   return sec('Deine Zonen',S.zones.length+'')+S.zones.map((Z,i)=>{const inside=Z.kind==='in',n=withZone(i,()=>Object.keys(areaOf()).filter(k=>ZONES[k].watered).length);
     return card({e:inside?'🪴':'🏡',tone:inside?'peach':'sand',title:esc(Z.name),line:(n?n+(n===1?(inside?' Zimmer':' Bereich'):(inside?' Zimmer':' Bereiche')):'Noch keine Bereiche')+' · '+(inside?'im Haus':SOIL[Z.garden.soil].n+(Z.plants.length?' · '+Z.plants.length+(Z.plants.length===1?' Pflanze':' Pflanzen'):'')+' · Plan öffnen')+(needsIrr(i)?' · Bewässerung fehlt':''),act:inside?'sheet':'zonePlan',val:inside?'zoneEdit:'+i:i,st:needsIrr(i)?'due':''})}).join('')
   +(true?'':`<div class="card" style="display:block;padding:14px 16px"><b>➕ Weitere Zone</b><p class="hint" style="margin:4px 0 10px">Ein getrennter Teil des Gartens, zum Beispiel hinter dem Haus, oder Pflanzen im Haus.</p><div class="chips">${quick.map(n=>chip(false,'zoneQuick','out|'+n,'🏡 '+n)).join('')}${hasIn?'':chip(false,'zoneQuick','in|Im Haus','🪴 Im Haus')}${chip(false,'sheet','zoneNew','✏️ Eigener Name')}</div></div>`);
@@ -1582,7 +1583,7 @@ function vPhase(){
   const zcard=z=>card({e:ZONE_EMOJI[z.base][0],tone:ZONE_EMOJI[z.base][1],title:bName(z.zi,z.base),line:(potK(z.base)?'':m2(z.area)+' · ')+(z.status==='go'?'heute giessen, dann '+inDays(z.daysNext):z.status==='frost'||z.dom?'ruht, nicht giessen':'nächstes Mal '+inDays(z.daysNext))+' · '+sysN(z),act:'sheet',val:'zone:'+z.k,st:z.status==='go'?'due':''});
   let b='';
   if(ph==='n'){
-    b=R?`<p class="hint" style="margin:6px 4px">Normalbetrieb: jeden Morgen Tagescheck, die App rechnet für jeden Bereich, wann er wieder Wasser braucht.${R.heat?' <b>Zurzeit gelten die Hitzetage.</b>':''}</p>`+S.zones.map((Z,i)=>{const l=R.zr.filter(z=>z.zi===i);return l.length?sec((Z.kind==='in'?'🪴 ':'🏡 ')+esc(Z.name),l.filter(z=>z.status==='go').length+' heute')+l.map(zcard).join(''):''}).join(''):noR;
+    b=R&&!multi()?`<p class="hint" style="margin:6px 4px">Normalbetrieb: jeden Morgen Tagescheck, die App rechnet für jeden Bereich, wann er wieder Wasser braucht. Du siehst es unten bei den Bereichen.${R.heat?' <b>Zurzeit gelten die Hitzetage.</b>':''}</p>`:R?`<p class="hint" style="margin:6px 4px">Normalbetrieb: jeden Morgen Tagescheck, die App rechnet für jeden Bereich, wann er wieder Wasser braucht.${R.heat?' <b>Zurzeit gelten die Hitzetage.</b>':''}</p>`+S.zones.map((Z,i)=>{const l=R.zr.filter(z=>z.zi===i);return l.length?sec((Z.kind==='in'?'🪴 ':'🏡 ')+esc(Z.name),l.filter(z=>z.status==='go').length+' heute')+l.map(zcard).join(''):''}).join(''):noR;
   }else if(ph==='h'){
     const list=R?R.zr.filter(z=>!z.inside).sort((a,b)=>a.heatPrio-b.heatPrio):[];
     b=!R?noR:(R.heat?note('warn','<b>Hitzetage aktiv</b> ('+Math.round(R.tmax)+' °C). Im Garten 2–3× pro Woche gründlich, ganz früh am Morgen 5–7 Uhr. Töpfe und Neues täglich prüfen.'):note('','<b>Zurzeit keine Hitzetage</b> (unter 30 °C). Ab 30 °C stellt die App automatisch um. So wäre dann die Reihenfolge:'+(TESTV?' Zum Ausprobieren oben «🔥 Hitze» wählen.':'')))
