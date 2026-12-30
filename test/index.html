@@ -1412,12 +1412,15 @@ function vSetup(){
   ${card({e:'💦',tone:'mint',title:'Bewässerung',line:S.hasIrr==null?'Optional · für genaue Laufzeiten':S.hasIrr?S.systems.length+' erfasst':'Von Hand',act:'wizAt',val:4,check:'wizAt',st:S.hasIrr!=null?'done':''})}
   ${sec('So sieht «Heute» dann aus')}<div class="faded" inert>${card({e:'💦',tone:'sky',title:'Versenkregner Rasen',line:'43 Min. laufen lassen',act:'noop',check:'noop'})}${card({e:'🪣',tone:'sun',title:'Beet / Stauden',line:'Von Hand · 6 Giesskannen',act:'noop',check:'noop'})}</div></div>`;
 }
+// Nach der ersten Einrichtung: Hinweis in «Heute», bis er bestätigt ist
+function setupDoneCard(){if(DEMO||!S.setupMsg)return '';
+  return `<section class="party" style="margin-top:12px">${confetti()}<div><div class="em" aria-hidden="true">🎉</div><h2>Einrichtung abgeschlossen</h2><p>Ab jetzt gibt dir die App jeden Tag Hinweise zur Bewässerung, gemäss deinem Tagescheck: Aus Wetter, Regen und Fingerprobe rechnet sie, welcher Bereich heute Wasser braucht, wie viel und womit.</p><div class="pills" style="justify-content:center"><span>1. Tagescheck am Morgen</span><span>2. Empfehlung lesen</span><span>3. Abhaken</span></div><p style="margin-top:10px">Ändern kannst du alles im Reiter «Zonen».</p><div class="stack" style="margin-top:8px">${btn('Verstanden','setupAck','','primary')}</div></div></section>`}
 function vCheck(){
   const it=checkItems(),open=it.filter(i=>i.due||!i.has).length,ok=it.filter(i=>i.ok).length,c=S.ck;
   const back=c.age>=3&&S.last?info('👋','sun',`Letzter Eintrag vor ${c.age} Tagen`,'Der Boden hat sich seither verändert. Mach die Fingerprobe bitte neu.'):'';
   const place=!DEMO&&!S.loc&&hasOut()?info('📍','sky','Ohne Ort kein Wetterbericht','Mit deinem Ort holt die App Regen und Temperatur selbst.',btn('Ort wählen','sheet','place','link')):'';
   const err=fcErr&&!fcFresh()?note('warn',`Der Wetterbericht konnte nicht geladen werden. Du kannst die Werte selbst eintragen.${btn('Nochmals versuchen','wxLoad','','link')}`):'';
-  return `<div class="page">${startHead()}${demoBar()}${impBar()}
+  return `<div class="page">${startHead()}${setupDoneCard()}${demoBar()}${impBar()}
   ${hero('sun','Zeit für den Tagescheck 👆',open?'Tippe an, was fehlt.':'Alles da, kurz bestätigen.',[ok,it.length])}${back}${place}${err}
   ${sec('Stimmt das heute?',open?open+' offen':'')}
   ${it.map(i=>card({e:i.e,tone:i.tone,title:i.t,line:i.line,act:'item',val:i.k,st:i.due?'due':'',check:'itemOk',checkLabel:i.t+(i.ok?': geprüft':': bestätigen')}).replace('class="card ','class="card '+(i.ok?'is-ok ':''))).join('')}
@@ -1479,7 +1482,7 @@ function vResult(R){
   const rest=R.zr.filter(z=>z.status!=='go'||(z.mins&&!z.dom)),wk=weekPlan(R.sysNeed);
   const sub=R.heat?`<div style="margin-top:12px">${seg('hsub',[['heute','Heute'],['plan','Hitzeplan'],['check','Pflanzen-Check']],hsub)}</div>`:'';
   if(R.heat&&hsub!=='heute')return `<div class="page">${startHead()}${testBar()}${demoBar()}${sub}${hsub==='plan'?vHeatPlan(R):vHeatCheck()}</div>`;
-  return `<div class="page">${startHead()}${testBar()}${demoBar()}${DEMO?note('','<b>'+DEMO_SCS[demoSc].t+'.</b> '+DEMO_SCS[demoSc].desc):''}${impBar()}${sub}${top}
+  return `<div class="page">${startHead()}${setupDoneCard()}${testBar()}${demoBar()}${DEMO?note('','<b>'+DEMO_SCS[demoSc].t+'.</b> '+DEMO_SCS[demoSc].desc):''}${impBar()}${sub}${top}
   ${R.alerts.length?`<div style="margin-top:12px">${R.alerts.map(a=>note(...a)).join('')}</div>`:''}
   ${open.length?sec('Das ist heute zu tun',open.length+' offen')+open.map(taskCard).join(''):''}
   ${done.length?sec('Erledigt',done.length+' von '+R.tasks.length)+done.map(taskCard).join(''):''}
@@ -2159,7 +2162,7 @@ function wizAdvance(){
   if(wiz&&wiz.one){wiz=null;S.zi=0;geom();if(S.hasIrr==null)S.hasIrr=S.systems.length>0;if(ready())S.done=true;save();view='main';tab='zonen';render(true);loadWx();if(umbauOn())openSheet('umbauDone');return}
   while(S.zi<S.zones.length-1){S.zi++;geom();if(wiz.only&&wiz.allMap&&S.zones[S.zi].kind!=='in'&&applyAll(S.zi))continue;wiz.part=wiz.only?'irr':'plants';wizEnter();view='wiz';render(true);return}
   S.zi=0;geom();if(S.hasIrr==null&&wiz.lastV!=='skip')S.hasIrr=S.systems.length>0;
-  S.zSeen=true;wiz=null;if(ready())S.done=true;save();view='main';tab='heute';render(true);loadWx();
+  S.zSeen=true;if(!S.setupAck)S.setupMsg=true;wiz=null;if(ready())S.done=true;save();view='main';tab='heute';render(true);loadWx();
 }
 // Systeme, die in der gewählten Zone giessen (ohne «von Hand»)
 const zoneSystems=zi=>S.systems.map((s,i)=>i).filter(i=>S.systems[i].type!=='manual'&&(S.systems[i].zones.some(k=>kz(k)===zi)||(S.zones[zi].icells||[]).includes(i+1)));
@@ -2374,6 +2377,7 @@ const actions={
   hsub(v){hsub=v;render(true)},
   wSoil(v,el){S.garden.soil=v;S.soilSet=true;save();segOn(el)},wSun(v,el){S.garden.sun=v;S.soilSet=true;save();segOn(el)},
   zonePlan(i){S.zi=+i;geom();openPlan('z')},
+  setupAck(){S.setupMsg=false;S.setupAck=true;save();render(true)},
   hgo(v){hsub=v;tab='heute';render(true)},
   simWx(v){SIM=v;try{v?localStorage.setItem(SK+'.sim',v):localStorage.removeItem(SK+'.sim')}catch(e){}if(!v&&S.today&&S.today.sim)S.today=null;recheck=false;zPh=null;hsub='heute';save();render(true);if(v)toast('Testwetter: '+SIMWX[v].t)},
   zPh(v){zPh=v;render(true)},
