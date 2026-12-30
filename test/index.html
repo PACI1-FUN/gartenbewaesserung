@@ -166,9 +166,11 @@ textarea { min-height: 84px; resize: vertical; }
 
 /* Einrichtung */
 .wiz { max-width: 640px; margin: 0 auto; padding: 8px 16px 0; min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; }
-.wiz-top { display: grid; grid-template-columns: 44px 1fr 44px; align-items: center; text-align: center; font-weight: 800; font-size: 14px; color: var(--muted); }
+.wiz-top { display: grid; grid-template-columns: 104px 1fr 104px; align-items: center; text-align: center; font-weight: 800; font-size: 14px; color: var(--muted); }
 .wiz-top button { width: 44px; height: 44px; border: 0; background: none; color: var(--text); display: grid; place-items: center; padding: 0; }
 .wiz-top svg { width: 24px; height: 24px; }
+.wiz-top .back { width: auto; justify-self: start; display: flex; align-items: center; gap: 2px; padding: 0 12px 0 6px; border-radius: 22px; background: var(--card); box-shadow: var(--shadow, 0 1px 3px rgba(0,0,0,.08)); font: inherit; font-weight: 800; font-size: 15px; color: var(--text); }
+.wiz-top button:last-child { justify-self: end; }
 .bar { height: 8px; border-radius: 4px; background: var(--line); overflow: hidden; margin: 6px 4px 0; }
 .bar i { display: block; height: 100%; border-radius: 4px; background: var(--text); transition: width .25s; }
 .wiz h1 { font-size: 28px; line-height: 1.15; margin: 22px 4px 14px; }
@@ -1347,10 +1349,10 @@ function vWizard(){
       ${ks.length&&wiz.sel.some(c=>c!=='hand')?`<h2 class="sec">Was giesst womit?</h2>${ks.map(key=>{const k=kk(key),a=wiz.asg[k],cur=a&&(a==='hand'||wiz.sel.includes(a))?a:wizGuess(k);return `<div class="arearow"><label for="wa_${k}">${ZONE_EMOJI[k][0]} ${bName(S.zi,k)}</label><select id="wa_${k}" data-wasg="${k}" style="max-width:52%">${[...new Set([...wiz.sel,'hand'])].map(c=>`<option value="${c}"${c===cur?' selected':''}>${chName(c)}</option>`).join('')}</select></div>`}).join('')}`:''}`;
       const outs=S.zones.filter(z=>z.kind!=='in').length;
       if(!inside&&outs>1&&wiz.sel.some(c=>c!=='hand'))h+=`<h2 class="sec">Andere Zonen</h2>${pickRow(!!wiz.all,'wizAll','','🔗','Gilt auch für die anderen Zonen','Eine zusammenhängende Anlage, zum Beispiel vor und hinter dem Haus')}`;
-      foot=btn(wiz.single||S.zi>=nz-1?'Fertig':'Weiter','wizNext','','primary',!wiz.sel.length)+btn('Später angeben','wizNext','skip','link');
+      foot=btn((wiz.single||S.zi>=nz-1)&&(inside||wiz.only)?'Fertig':'Weiter','wizNext','','primary',!wiz.sel.length)+btn('Später angeben','wizNext','skip','link');
     }
   }
-  return `<div class="wiz"><div class="wiz-top"><button type="button" data-action="wizBack" aria-label="Zurück">${icon('back')}</button><span>${lab}</span><button type="button" data-action="wizClose" aria-label="Schliessen, Angaben bleiben erhalten">${icon('x')}</button></div><div class="bar"><i style="width:${Math.round(pr*100)}%"></i></div><div class="wiz-body">${h}</div><div class="wiz-foot">${foot}</div></div>`;
+  return `<div class="wiz"><div class="wiz-top"><button type="button" class="back" data-action="wizBack">${icon('back')}Zurück</button><span>${lab}</span><button type="button" data-action="wizClose" aria-label="Schliessen, Angaben bleiben erhalten">${icon('x')}</button></div><div class="bar"><i style="width:${Math.round(pr*100)}%"></i></div><div class="wiz-body">${h}</div><div class="wiz-foot">${foot}</div></div>`;
 }
 let locQ='',locList=null,locMsg='';
 function locSearch(){
@@ -1569,7 +1571,7 @@ function pushUndo(){UNDO.push(JSON.stringify({c:S.cells,i:S.icells,p:S.plants,h:
 // Leerer Plan: den grössten Bereich (ab 40 % der Angaben) über die ganze Fläche legen, der Rest wird darüber gemalt
 let planPre='';
 function prefillPlan(){
-  if(DEMO||planMode!=='z'||S.cells.some(Boolean)||!S.sized)return;
+  if(DEMO||planMode!=='z'||S.cells.some(Boolean))return;
   const e=Object.entries(S.areas).filter(([k,v])=>ZONES[k]&&ZONES[k].watered&&!ZONES[k].room&&k!=='tree'&&v>0).sort((a,b)=>b[1]-a[1]);
   if(!e.length)return;
   // Der grösste Bereich füllt alles, die übrigen Angaben liegen als Streifen unten (von unten nach oben)
@@ -1595,7 +1597,7 @@ function vPlan(){
     :tool==='tree'?'Tippe dorthin, wo ein Baum steht. Er erscheint als runde Krone. Nochmals antippen: Name und Grösse der Krone ändern.':tool==='plant'?'Tippe auf das Feld, wo die Pflanze steht.':'Fahre mit dem Finger über die Felder. Ein gefärbtes Feld nochmals antippen entfernt es.';
   const inW=wiz&&wiz.planZone!=null,wzs=inW?zoneSystems(S.zi):[];
   const wNote=inW?`<p class="note" style="margin:0 0 8px"><b>${i?'Letzter Schritt: Bewässerung einzeichnen':'Plan: Bereiche und Pflanzen'}</b><br>${i?'Setze die Regner oder male die Fläche, die nass wird. Dann «Weiter».':'Prüfe die Flächen, setze Bäume und Pflanzen. '+(wzs.length?'Danach zeichnest du die Bewässerung ein.':'Dann «Weiter».')}</p>`:'';
-  return `<div class="plan"><div class="wiz-top"><button type="button" data-action="planBack" aria-label="Zurück">${icon('back')}</button><span>${inW&&multi()?'Zone '+(S.zi+1)+' von '+S.zones.length+' · ':''}${multi()?esc(zName(S.zi))+' zeichnen':'Garten zeichnen'}</span><button type="button" data-action="planDone" aria-label="Schliessen">${icon('x')}</button></div>
+  return `<div class="plan"><div class="wiz-top"><button type="button" class="back" data-action="planBack">${icon('back')}Zurück</button><span>${inW&&multi()?'Zone '+(S.zi+1)+' von '+S.zones.length+' · ':''}${multi()?esc(zName(S.zi))+' zeichnen':'Garten zeichnen'}</span><button type="button" data-action="planDone" aria-label="Schliessen">${icon('x')}</button></div>
   ${sys.length?`<div style="margin:6px 0">${seg('planMode',[['z','Bereiche'],['i','Bewässerung']],planMode)}</div>`:''}
   ${!i&&planPre&&S.cells.some(c=>c===planPre)?'':wNote}<div class="chips scroll" role="group" aria-label="Was zeichnest du?">${tools}</div>
   ${!i&&planPre&&S.cells.some(c=>c===planPre)?`<p class="note" style="margin:0 0 8px">${inW?`<b>${i?'Letzter Schritt: Bewässerung':'Schritt: Bereiche und Pflanzen'}</b><br>`:''}Übernommen: <b>${ZONES[planPre].n}</b> füllt die Fläche, die übrigen Bereiche liegen unten als Streifen. Male sie an die richtige Stelle, Bäume mit «🌳 Baum setzen». ${btn('Vorbelegung aufheben','planClear','pre','link')}</p>`:''}
