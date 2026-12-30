@@ -1685,7 +1685,7 @@ function openPlan(mode){
 function vPlan(){
   const g=geom(),i=planMode==='i',sys=activeSystems();
   const cur=S.systems[parseInt(itool)-1],spray=cur&&isSpray(cur.type);
-  const tools=i?chip(ihead,'ihead','','📍 Regner setzen')+sys.map((s,n)=>chip(itool===String(n+1)&&!ihead,'itool',n+1,`<span class="sw" style="background:${SYSCOL[n%9]}"></span>${n+1} ${esc(s.name||IRR_NAMES[s.type])}`)).join('')+(sys.length?chip(itool==='erase','itool','erase','🧽 Radieren'):'')
+  const tools=i?chip(ihead,'ihead','','📍 Regner setzen')+sys.map((s,n)=>chip(itool===String(n+1)&&!ihead,'itool',n+1,`<span class="sw" style="background:${SYSCOL[n%9]}"></span>${n+1} ${esc(s.name||IRR_NAMES[s.type])}`)).join('')+btn('➕ Bewässerung','sheet','sysNew','chip')+(sys.length?chip(itool==='erase','itool','erase','🧽 Radieren'):'')
     :Object.entries(ZONES).filter(([k,z])=>!z.room).map(([k,z])=>chip(tool===k,'tool',k,k==='tree'?'🌳 Baum setzen':`<span class="sw" style="background:${z.c}"></span>${k==='none'?'Haus, Weg, Terrasse':z.n}`)).join('')+chip(tool==='plant','tool','plant','🌸 Pflanze')+chip(tool==='erase','tool','erase','🧽 Radieren');
   const hc=sys.map((s,n)=>[s,n]).filter(([s])=>isSpray(s.type)&&s.count).map(([s,n])=>esc(s.name||IRR_NAMES[s.type])+': '+S.zones.reduce((x,z)=>x+(z.heads||[]).filter(h=>h.s===n+1).length,0)+' von '+s.count+' gesetzt').join(' · ');
   const hint=i?(ihead?(hc?'<b>'+hc+'.</b> ':'')+`<b>1.</b> Tippe dorthin, wo ein Regner steht. <b>2.</b> Wähle Strang und Regner. <b>3.</b> Stell Reichweite und Winkel ein. Die App färbt die Fläche ein. Einen gesetzten Regner <b>ziehen</b> verschiebt ihn, kurz antippen ändert oder entfernt ihn.`:`Male die <b>ganze Fläche</b>, die diese Bewässerung nass macht, nicht nur einen Punkt.${spray?' Regner selbst setzt du mit «📍 Regner setzen».':''} Ein Feld nochmals antippen entfernt es.`)
@@ -2494,7 +2494,7 @@ const actions={
       wizPlanNext();return}
     if(ready()){S.started=true}plantDraft=null;save();const back=wiz&&wiz.step===3&&wiz.fromPlan;view=back?'wiz':'main';if(!back)tab=ready()||S.started?'zonen':'heute';render(true);loadWx();if(!nextStep(S.zi)&&umbauOn())openSheet('umbauDone')},
   irrOn(){S.hasIrr=true;save();render()},
-  sysAdd(t){if(t==='manual'&&!S.systems.length){S.hasIrr=false;save();closeSheet();render();toast('Gut, die App rechnet in Giesskannen.');return}const i=addSystem(t,guessZones(t));if(i<0)return;render();if(view==='plan'){itool=String(i+1);closeSheet();render()}else openSheet('sys',i)},
+  sysAdd(t){if(t==='manual'&&!S.systems.length){S.hasIrr=false;save();closeSheet();render();toast('Gut, die App rechnet in Giesskannen.');return}const i=addSystem(t,guessZones(t));if(i<0)return;render();if(view==='plan'){S.hasIrr=true;itool=String(i+1);ihead=isSpray(t);if(ihead)itool=String(i+1);closeSheet();render();toast(isSpray(t)?'Tippe dorthin, wo ein Regner dieses Strangs steht.':'Male jetzt die Fläche, die «'+IRR_NAMES[t]+'» nass macht.')}else openSheet('sys',i)},
   sysZone(v){const [i,k]=v.split(':'),s=S.systems[+i];if(!s)return;s.zones=(s.zones||[]).includes(k)?s.zones.filter(x=>x!==k):[...(s.zones||[]),k];save();refresh()},
   sysDraw(i){itool=String(+i+1);ihead=isSpray((S.systems[+i]||{}).type)&&!S.zones.some(z=>(z.heads||[]).some(h=>h.s===+i+1));const d=S.zones.findIndex(z=>z.kind!=='in'&&(z.icells||[]).some(v=>v===+i+1));if(d>=0){S.zi=d;geom()}openPlan('i')},
   sysDel(i,el){
