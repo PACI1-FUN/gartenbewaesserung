@@ -2120,11 +2120,11 @@ const SHEETS={
     <h3>3. Einstellung</h3><div class="arearow" style="margin-top:0"><label for="hdReach">Reichweite</label>${numInp('hdReach',rv,'min="1" max="30" step="0.5" data-hdr="1"')}<span>m</span></div><p class="hint" style="margin-top:6px">Richtwert für ${IRR_NAMES[tp]}: ${fmtN(REACH[tp]||5)} m. Am Regner oder in der Anleitung steht oft «Wurfweite».</p>
     <p class="label" style="margin:10px 0 6px">Sprühwinkel</p>${seg('headAng',[['90','90°'],['180','180°'],['270','270°'],['360','Voll 360°']],String(ang))}
     ${ang<360?`<p class="label" style="margin:10px 0 6px">Richtung im Plan</p><div class="chips">${DIRS.map(([d,a])=>chip((headDraft.dir||0)===d,'headDir',d,a)).join('')}</div>`:''}
-    <div class="stack">${btn(ed?'Speichern':'Regner setzen','headSave','','primary')}${ed?btn('↔️ Verschieben','headMv',headDraft.j)+btn('Regner entfernen','headDel',headDraft.j+'|keep')+btn('Regner und seine Fläche entfernen','headDel',headDraft.j+'|area'):''}${btn('Abbrechen','closeSheet','','link')}</div>`];
+    <div class="stack">${btn(ed?'Speichern':'Regner setzen','headSave','','primary')}${ed?btn('↔️ Verschieben','headMv',headDraft.j)+btn('Regner und seine Fläche entfernen','headDel',headDraft.j+'|area','danger')+btn('Nur Regner entfernen, Fläche behalten','headDel',headDraft.j+'|keep','link'):''}${btn('Abbrechen','closeSheet','','link')}</div>`];
   },
   head(j){
     const Z=S.zones[S.zi],h=Z.heads[+j];if(!h)return null;const s=S.systems[h.s-1]||{};
-    return ['📍 Regner','<p>'+esc(s.name||IRR_NAMES[s.type]||'Regner')+(s.model?' · '+esc(s.model):'')+', Reichweite:</p><div class="arearow" style="margin-top:0"><label for="hReach">Reichweite</label>'+numInp('hReach',h.reach||s.reach||REACH[s.type]||5,'min="1" max="30" step="0.5" data-hreach="'+j+'|"')+'<span>m</span></div><div class="stack">'+btn('Regner entfernen','headDel',j+'|keep','primary')+btn('Regner und seine Fläche entfernen','headDel',j+'|area')+btn('Abbrechen','closeSheet','','link')+'</div>'];
+    return ['📍 Regner','<p>'+esc(s.name||IRR_NAMES[s.type]||'Regner')+(s.model?' · '+esc(s.model):'')+', Reichweite:</p><div class="arearow" style="margin-top:0"><label for="hReach">Reichweite</label>'+numInp('hReach',h.reach||s.reach||REACH[s.type]||5,'min="1" max="30" step="0.5" data-hreach="'+j+'|"')+'<span>m</span></div><div class="stack">'+btn('Regner und seine Fläche entfernen','headDel',j+'|area','primary')+btn('Nur Regner entfernen, Fläche behalten','headDel',j+'|keep')+btn('Abbrechen','closeSheet','','link')+'</div>'];
   },
   umbau:()=>['Gartenumbau 🛠️','<p class="hint">Was ändert sich in deinem Garten? Die App führt dich durch Plan und Bewässerung und zeigt am Schluss vorher und nachher.</p>'
     +pickRow(false,'umbauGo','zone','🏘️','Neue Zone','Zum Beispiel ein Seitengarten oder Pflanzen im Haus')
@@ -2613,9 +2613,11 @@ const actions={
   plibHide(n){const h=new Set(S.plHide||[]);h.has(n)?h.delete(n):h.add(n);S.plHide=[...h];save();drawSheet()},
   headMv(j){headMove=+j;headDraft=null;closeSheet();toast('Tippe im Plan auf den neuen Platz des Regners')},
   headDel(v){const [j,m]=v.split('|'),Z=S.zones[S.zi],h=Z.heads[+j];if(!h)return;pushUndo();
-    if(m==='area'){const s=S.systems[h.s-1]||{},keep=new Set();Z.heads.forEach((o,n)=>{if(n!==+j&&o.s===h.s)headCells(o).forEach(x=>keep.add(x))});headCells(h).forEach(x=>{if(S.icells[x]===h.s&&!keep.has(x))S.icells[x]=''})}
-    Z.heads.splice(+j,1);save();closeSheet();drawGrid();toast('Regner entfernt')},
-  headsClear(i,el){if(!arm(el,'Nochmals tippen: alle Regner dieser Bewässerung entfernen'))return;S.zones.forEach(z=>{z.heads=(z.heads||[]).filter(h=>h.s!==+i+1)});save();drawSheet();toast('Regner entfernt. Die eingefärbte Fläche bleibt; ändere sie im Plan.')},
+    let n=0;if(m!=='keep'){const keep=new Set();Z.heads.forEach((o,q)=>{if(q!==+j&&o.s===h.s)headCells(o).forEach(x=>keep.add(x))});
+      // Fläche dieses Regners, auch Reste einer früher grösseren Reichweite (bis 1,5-fach)
+      const last=!Z.heads.some((o,q)=>q!==+j&&o.s===h.s),far=new Set(last?S.icells.map((v,x)=>v===h.s?x:-1).filter(x=>x>=0):cellsAround(h.r,h.c,hReach(h)*1.5));headCells(h).forEach(x=>far.add(x));far.forEach(x=>{if(S.icells[x]===h.s&&!keep.has(x)){S.icells[x]='';n++}})}
+    Z.heads.splice(+j,1);save();closeSheet();drawGrid();render();toast(n?'Regner und seine Fläche entfernt':'Regner entfernt')},
+  headsClear(i,el){if(!arm(el,'Nochmals tippen: alle Regner und ihre Flächen entfernen'))return;S.zones.forEach(z=>{z.heads=(z.heads||[]).filter(h=>h.s!==+i+1);z.icells=(z.icells||[]).map(v=>v===+i+1?'':v)});save();drawSheet();render();toast('Alle Regner und ihre Flächen entfernt')},
   planClear(v,el){if(v==='all'&&!arm(el,'Nochmals tippen: alles im Plan leeren'))return;pushUndo();
     if(v==='pre'){S.cells=S.cells.map(c=>c===planPre?'':c)}else{S.cells=S.cells.map(()=>'');S.plants.forEach(p=>{if(p.under)p.under={}});S.plants=S.plants.filter(p=>p.r==null)}
     planPre='';save();render();toast(v==='pre'?'Vorbelegung aufgehoben. «Rückgängig» holt sie zurück.':'Plan geleert. «Rückgängig» holt alles zurück.')},
