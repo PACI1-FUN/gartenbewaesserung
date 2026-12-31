@@ -556,7 +556,8 @@ function compute(inp){
   const oz=S.zones.find(z=>z.kind!=='in'),et0=ET_M[month]*tf*parseFloat(oz?oz.garden.sun:1);
   const systems=activeSystems();
   const anyAssign=anyAssigned();
-  const frost=out&&tmin<=1,soaked=out&&r24>=10,rainSoon=out&&f24>=8;
+  const pr=inp.rainEff!=null?inp.rainEff:r24;
+  const frost=out&&tmin<=1,soaked=out&&pr>=10,rainSoon=out&&f24>=8;
   // Hitzetage: ab 30 °C oder mindestens 2 heisse Tage in der Prognose
   const hotDays=(inp.wx.days||[]).slice(0,3).filter(d=>d.mx>=30).length,heat=out&&!frost&&(tmax>=30||hotDays>=2);
   const effRain=m=>m<2?0:m*.8;
@@ -564,8 +565,9 @@ function compute(inp){
   const dormant=out&&!heat&&(month>=10||month<=1||tmax<5);
   const fixedPipes=systems.some(s=>s.type==='pop'||s.type==='drip');
   const alerts=[];
+  if(out&&inp.rainTxt&&inp.rainEff>0)alerts.push(['','🌧️ <b>Regen gerechnet:</b> '+esc(inp.rainTxt)+' · wirksam '+mm(inp.rainEff)+' (älterer Regen zählt weniger).']);
   if(frost)alerts.push(['bad','<b>Frostgefahr (Tiefstwert '+fmtN(tmin)+' °C):</b> nicht giessen. '+(fixedPipes?'Fest verlegte Leitungen und Ventile entleeren (Ablasshahn bzw. Entwässerungsventil öffnen), damit nichts platzt.':'Schläuche und Aussenhahn entleeren.')]);
-  if(soaked)alerts.push(['','<b>In den letzten 24 Std. fielen '+r24+' mm:</b> Der Boden ist gut versorgt, heute pausieren.']);
+  if(soaked)alerts.push(['',inp.rainEff!=null?'<b>Es hat genug geregnet (wirksam '+mm(pr)+'):</b> Wo der Boden noch feucht ist, heute pausieren.':'<b>In den letzten 24 Std. fielen '+r24+' mm:</b> Der Boden ist gut versorgt, heute pausieren.']);
   if(rainSoon&&!soaked)alerts.push(['','<b>Bald '+f24+' mm Regen erwartet:</b> lieber noch abwarten.']);
   if(heat)alerts.push(['warn','<b>Hitzetage (bis '+Math.round(Math.max(tmax,...(inp.wx.days||[]).slice(0,3).map(d=>d.mx||0)))+' °C):</b> Im Garten nur 2–3× pro Woche giessen, dafür gründlich und ganz früh am Morgen (5–7 Uhr). Zuerst Neugepflanztes, Töpfe und Gemüse, zuletzt den Rasen. Töpfe und Neues täglich mit der Fingerprobe prüfen.']);
   if(out&&wind>=25)alerts.push(['warn','<b>Starker Wind ('+wind+' km/h):</b> Regner verteilen ungleichmässig, viel Wasser verdunstet. Besser bei Windstille früh am Morgen giessen.']);
@@ -578,12 +580,12 @@ function compute(inp){
   for(const key of ks)withZone(kz(key),()=>{
     const k=kk(key),inside=isIn(key),z=ZONES[k],area=areaOf()[k],[finger,sensor]=inp.moist[key];
     const soil=SOIL[S.garden.soil],e0=inside?ET_IN[month]:ET_M[month]*tf*parseFloat(S.garden.sun);
-    const effF=inside?0:effRain(f24+f23),frost=!inside&&tmin<=1,soaked=!inside&&r24>=10,rainSoon=!inside&&f24>=8;
+    const effF=inside?0:effRain(f24+f23),frost=!inside&&tmin<=1,soaked=!inside&&pr>=10,rainSoon=!inside&&f24>=8;
     const here=S.plants.filter(p=>plantZone(p)===k),newPlants=here.filter(p=>p.isNew).length;
     const root=z.root*(newPlants?.6:1);
     const taw=root*10*(soil.fc-soil.wp)/100,raw=taw*.5;
     const hasS=sensor!==''&&sensor!=null,th=parseFloat(sensor),st=parseInt(finger);
-    const d0=hasS?Math.max(0,root*10*(soil.fc-th)/100):FINGER[st].f*raw;
+    const fresh=inp.moist[key][2]!==false,d0=Math.max(0,(hasS?Math.max(0,root*10*(soil.fc-th)/100):FINGER[st].f*raw)-(inside||fresh?0:(inp.rainEff||0)));
     const src=hasS?'Messgerät '+th+' %':FINGER[st].t;
     const wet=hasS?th>=soil.fc-1:st===5;
     const lt=(k==='lawn'||k==='lawnS')?lawnT(k):null,an=k.startsWith('lawn')?{f:1,l:[]}:areaNeed(k),kc=z.kc*(lt?lt[2]:1)*an.f,et0=e0,proj=Math.max(0,d0+kc*et0*3-effF),trigger=z.trig*raw;
@@ -594,7 +596,7 @@ function compute(inp){
     if(!hasS&&st===5&&lastirr<=1)warns.push('Der Boden ist nass und es wurde kürzlich gegossen. Gib künftig weniger Wasser, sonst droht Staunässe.');
     if(wet){status='stop';reason='Der Boden ist bereits nass. Noch mehr Wasser schadet jetzt (Wurzelfäule, Pilze).'}
     else if(frost){status='stop';reason='Frostgefahr: nicht giessen.'}
-    else if(soaked){status='no';reason='Genug Regen in den letzten 24 Stunden.'}
+    else if(soaked&&!(fresh&&(hasS?th<15:st<=2))){status='no';reason=inp.rainEff!=null?'Genug Regen in den letzten Tagen.':'Genug Regen in den letzten 24 Stunden.'}
     else if(rainSoon&&d0<raw){status='no';reason='Regen steht bevor, der Boden hat noch Reserve.'}
     else if(proj<trigger||d0<.15*raw){status='wait';reason='Im Boden ist noch genug Wasser.'}
     else{
@@ -1198,6 +1200,15 @@ function toast(msg){
   (sheetEl.open?sheetEl:document.body).appendChild(el);setTimeout(()=>el.remove(),3200);
 }
 
+// Regen je Tag (Tage zurück → Gewicht): von gestern fast alles, von vor 4–7 Tagen etwa die Hälfte
+const RAIN_DAYS=[['0','Heute Nacht',1],['1','Gestern',.9],['2','Vorgestern',.75],['3','Vor 3 Tagen',.6],['5','Vor 4–7 Tagen',.45]];
+const RAIN_AMT=[[1,'Ein paar Tropfen'],[3,'Schauer'],[10,'Regentag'],[25,'Starkregen'],[40,'Gewitter']];
+const sensWord=v=>v===''||v==null?'Gib den Wert ein, den dein Gerät anzeigt.':+v<15?'Eher trocken':+v<=30?'Feucht genug':'Nass';
+function rainCalc(r,wx){if(!r)return null;if(r.ans==='no')return {r24:0,r27:0,eff:0,sum:0,txt:'kein Regen'};
+  if(r.ans==='wx'){const a=(wx&&wx.past24)||0,b=(wx&&wx.past27)||0;return {r24:a,r27:b,eff:Math.round((a*.9+b*.55)*10)/10,sum:Math.round((a+b)*10)/10,txt:'Wetterdienst '+mm(a+b)}}
+  const d=r.d||{};let r24=0,r27=0,eff=0;RAIN_DAYS.forEach(([k,,w])=>{const v=+d[k]||0;if(k==='0'||k==='1')r24+=v;else r27+=v;eff+=v*w});
+  const sum=r24+r27;return {r24,r27,eff:Math.round(eff*10)/10,sum,txt:RAIN_DAYS.filter(([k])=>+d[k]).map(([k,t],i)=>(i?t.replace(/^[A-ZÄÖÜ](?=[a-zäöü])/,c=>c.toLowerCase()):t)+' '+mm(+d[k])).join(', ')||'kein Regen'}}
+let rainDraft=null;
 /* Tagescheck: S.ck = Entwurf für heute, S.today = berechneter Tag, S.last = letzte Angaben (wie bisher) */
 const LASTIRR={0:'Heute',1:'Gestern',2:'Vor 2–3 Tagen',5:'Vor mehr als 3 Tagen',9:'Nie oder schon lange nicht'};
 const FINGER_E={1:'🏜️',2:'🍂',3:'🌱',4:'💧',5:'🌊'};
@@ -1227,15 +1238,17 @@ const soilText=m=>m.s!==''?'Messgerät '+m.s+' %':FT(m.f)[0];
 function checkItems(){
   const c=checkDraft(),o=[];
   const rain=(k,t)=>{const r=c[k];o.push({k,e:'🌧️',tone:'sky',t:r?t+': '+mm(r.v):t,has:!!r,ok:r&&r.ok,due:!r&&!fcBusy,line:r?(r.ok?(r.wx?'Vom Wetterdienst':'Deine Angabe')+' · zum Ändern antippen':(r.wx?'Vom Wetterdienst · ':'')+'Stimmt das noch? Bestätigen oder ändern'):fcBusy?'Wetter wird geholt …':'Antippen und schätzen'})};
-  if(hasOut()){rain('r24','Regen 24 Std.');rain('r27','6 Tage davor')}
+  if(hasOut()){const r=c.rain,f=fcFresh()?fc.f:null,wl=f&&f.past24!=null?'Wetterdienst: 24 Std. '+mm(f.past24)+', 6 Tage davor '+mm(f.past27||0):'';const rc=rainCalc(r,f);
+    o.push({k:'rain',e:'🌧️',tone:'sky',t:r?'Regen: '+rc.txt:'Hat es bei dir geregnet?',has:!!r,ok:r&&r.ok,due:!r,line:r?(r.ans==='wx'?'Wert vom Wetterdienst':'Deine Angabe')+' · zum Ändern antippen':wl||'Seit wann und wie viel?'})}
+  if(!DEMO&&S.meter==null&&watered().length)o.push({k:'meter',e:'📟',tone:'lilac',t:'Hast du einen Feuchtemesser?',has:true,ok:false,due:false,line:'Einmal beantworten, dann fragt die App den Messwert ab'});
   watered().forEach(k=>{const m=c.m[k],has=soilHas(m),due=!has||(m.again&&!m.ok);
-    o.push({k:'m:'+k,e:ZONE_EMOJI[kk(k)][0],tone:ZONE_EMOJI[kk(k)][1],t:kName(k)+(has?': '+soilText(m).toLowerCase().replace('messgerät','Messgerät'):''),has,ok:m.ok,due,line:!has?'Wie fühlt sich die Erde an?':m.ok?'Geprüft · zum Ändern antippen':m.again?'Fingerprobe bitte neu machen':'Wie letztes Mal · bestätigen oder ändern'})});
+    o.push({k:'m:'+k,e:ZONE_EMOJI[kk(k)][0],tone:ZONE_EMOJI[kk(k)][1],t:kName(k)+(has?': '+soilText(m).toLowerCase().replace('messgerät','Messgerät'):''),has,ok:m.ok,due,line:!has?(S.meter?'Wert vom Messgerät eingeben':'Wie fühlt sich die Erde an?'):m.ok?'Geprüft · zum Ändern antippen':m.again?'Fingerprobe bitte neu machen':'Wie letztes Mal · bestätigen oder ändern'})});
   const l=c.lastirr;o.push({k:'last',e:'🕐',tone:'lilac',t:'Zuletzt gegossen',has:!!l,ok:l&&l.ok,due:!l,line:l?LASTIRR[l.v]+(l.ok?' · zum Ändern antippen':' · bestätigen oder ändern'):'Wann war das?'});
   return o;
 }
 function checkInput(wx){
-  const c=S.ck,mo={};watered().forEach(k=>{mo[k]=[c.m[k].f,c.m[k].s]});
-  return {date:c.date,r24:c.r24?c.r24.v:0,r27:c.r27?c.r27.v:0,lastirr:parseInt(c.lastirr.v),moist:mo,wx:{f24:wx.f24||0,f23:wx.f23||0,f47:wx.f47||0,tmax:wx.tmax,tmin:wx.tmin,wind:wx.wind||0,at:wx.at||'',man:!!wx.man}};
+  const c=S.ck,mo={};watered().forEach(k=>{mo[k]=[c.m[k].f,c.m[k].s,!!c.m[k].ok]});const rc=rainCalc(c.rain,fcFresh()?fc.f:wx);
+  return {date:c.date,r24:rc?rc.r24:c.r24?c.r24.v:0,r27:rc?rc.r27:c.r27?c.r27.v:0,rainEff:rc?rc.eff:null,rainTxt:rc?rc.txt:'',lastirr:parseInt(c.lastirr.v),moist:mo,wx:{f24:wx.f24||0,f23:wx.f23||0,f47:wx.f47||0,tmax:wx.tmax,tmin:wx.tmin,wind:wx.wind||0,at:wx.at||'',man:!!wx.man}};
 }
 const wxOk=f=>f&&f.tmax!=null&&f.tmin!=null;
 async function runCheck(){
@@ -1446,7 +1459,7 @@ function resultMood(R){
   if(R.heat)return ['sun','Hitzetage 🔥',(go?(go===1?'1 Bereich':go+' Bereiche')+' heute früh gründlich giessen':'Heute kein Giessen nötig')+' · '+t];
   if(go)return ['go','Heute ist Giesstag 💧',(go===1?'1 Bereich hat Durst':go+' Bereiche haben Durst')+' · '+t];
   if(R.zr.some(z=>z.status==='stop'))return ['rain','Heute nicht giessen ✋','Mindestens ein Bereich ist schon zu nass.'];
-  if(R.soaked)return ['rain','Der Regen reicht 🌧️',mm(R.T.inp.r24)+' in den letzten 24 Stunden.'];
+  if(R.soaked&&!R.zr.some(z=>z.status==='go'))return ['rain','Der Regen reicht 🌧️',R.T.inp.rainEff!=null?'Wirksam '+mm(R.T.inp.rainEff)+' aus den letzten Tagen.':mm(R.T.inp.r24)+' in den letzten 24 Stunden.'];
   if(R.rainSoon)return ['rain','Bald kommt Regen 🌦️',mm(w.f24)+' erwartet. Warte noch ab.'];
   return ['sun','Heute ist Pause 🌿','Im Boden ist genug Wasser · '+t];
 }
@@ -1696,6 +1709,7 @@ function vMore(){
   ${sec('Dein Garten')}${r('📍','sky','Ort',S.loc?esc(S.loc.name):'Noch nicht gewählt','place')}${r('🏘️','gray','Weitere Zone',multi()?'Garten oder im Haus':'Zum Beispiel hinter dem Haus oder im Haus','zoneNew')}${multi()?S.zones.map((Z,i)=>r(Z.kind==='in'?'🪴':'🏡',Z.kind==='in'?'peach':'sand',esc(Z.name),Z.kind==='in'?'Im Haus':SOIL[Z.garden.soil].n[0].toUpperCase()+SOIL[Z.garden.soil].n.slice(1)+' · '+SUN[Z.garden.sun]+' · '+Z.garden.w+' × '+Z.garden.l+' m','zoneEdit:'+i)).join(''):r('🪱','sand','Boden und Sonne',SOIL[S.zones[0].garden.soil].n[0].toUpperCase()+SOIL[S.zones[0].garden.soil].n.slice(1)+' · '+SUN[S.zones[0].garden.sun],'ground:0')+r('📐','gray','Masse für den Plan',`${S.zones[0].garden.w} × ${S.zones[0].garden.l} m`,'size:0')}
   ${DEMO?'':sec('Abläufe')+r('🛠️','sand','Gartenumbau','Neue Zone, Zone fällt weg, umgestalten, neu gepflanzt','','umbau')+r('🔥','sun','Hitzeplan','Was bei Hitzetagen gilt','heatInfo')+r('🧭','leaf','Einrichtung nochmals durchgehen','Zonen, Pflanzen, Bewässerung, Plan',1,'wizAt')+(S.archive.length?r('📦','gray','Archivierte Zonen',S.archive.length+' archiviert · wiederherstellen','archive'):'')}
   ${DEMO?'':sec('Pflanzen')+r('🌸','mint','Pflanzenliste',(()=>{const n=plib().reduce((x,g)=>x+g[2].length,0),o=(S.myPlants||[]).length,m=S.zones.reduce((x,Z)=>x+Z.plants.length,0);return n+' zur Auswahl'+(o?' · '+o+' eigene':'')+(m?' · '+m+' in deinem Garten':'')})(),'plibList')}
+  ${DEMO?'':sec('Messen')+r('📟','lilac','Feuchtemesser',S.meter?'Ja, Messwert im Tagescheck':S.meter===false?'Nein, Fingerprobe':'Noch nicht angegeben','meter')}
   ${sec('App')}${r('👋','sun','Dein Name',ui.name?esc(ui.name):'Für die Begrüssung','name')}${r('🌐','lilac',DZ.t('lang'),DZ.name,'lang','dz')}${DEMO?'':r('🏡','leaf','Beispielgarten','Vier Tage zum Ausprobieren','','demo')}
   ${sec('Hilfe')}${r('📖','lilac','Hilfe','Kurze Anleitung','guide')}${r('🎬','rose','Erklärvideo','4 Minuten · zeigt noch das bisherige Design','video')}${r('🔒','mint','Datenschutz','Was gespeichert und übertragen wird','privacy')}
   ${DEMO?'':sec('Deine Angaben')+r('💾','sea','Angaben sichern','Als Datei oder Text','export')+r('📄','gray','Garten einlesen','Gesicherte Angaben oder Plan','import')+r('🗑️','rose','Neu beginnen','Alle Angaben löschen','reset')}
@@ -2098,8 +2112,19 @@ const SHEETS={
     ${fold('Einzelheiten',`<ul><li>${q.sys?`Bewässerung: ${esc(q.sys.name)} (${IRR_NAMES[q.sys.type]})`:'Keine Bewässerung zugeordnet, deshalb von Hand giessen.'}</li>${z?`<li>Boden: ${esc(z.src)}</li><li>Wasserreserve, bevor die Pflanzen leiden: etwa ${z.raw.toFixed(0)} Liter pro m²</li>${z.mins?`<li>Die Bewässerung bringt etwa ${z.rate.toFixed(0)} Liter pro m² und Stunde.</li>`:''}`:''}${pl.length?`<li>Hier wachsen: ${pl.map(p=>p.kind+' '+esc(p.name)).join(', ')}</li>`:''}</ul>${z&&k.startsWith('lawn')&&z.status==='go'?'<p>Zum Vergleich: Die Faustregel für Rasen bei Hitze lautet etwa 15 Liter pro m², ein- bis zweimal pro Woche.</p>':''}`)}
     ${fold('Tipps',tipsHTML([k]))}<div class="stack">${z?btn('Bodenfeuchte ändern','soilNow',key):''}${drawn?btn('Im Plan bearbeiten','plan','z'):''}${btn('Bereich entfernen','zDel',key,'link danger')}</div>`];
   },
+  rainAsk(){const D=rainDraft;if(!D)return null;const f=fcFresh()?fc.f:null,wl=f&&f.past24!=null?`Wetterdienst${S.loc?' für '+esc(String(S.loc.name).split(',')[0]):''}: <b>letzte 24 Std. ${mm(f.past24)}</b>, 6 Tage davor ${mm(f.past27||0)}. Lokal kann es deutlich mehr oder weniger sein, zum Beispiel bei Gewittern.`:'Der Wetterbericht ist gerade nicht da: Deine Angabe zählt.';
+    const bar=`<div style="height:5px;border-radius:3px;background:var(--line);margin:0 0 12px"><div style="width:${D.step/3*100}%;height:100%;border-radius:3px;background:var(--ink)"></div></div>`;
+    if(D.step===1)return ['Hat es bei dir geregnet? 🌧️',bar+`<p class="hint" style="margin-top:0">Seit deinem letzten Tagescheck${S.last&&S.last.date?' ('+(dayDiff(todayStr(),S.last.date)===1?'gestern':'vor '+dayDiff(todayStr(),S.last.date)+' Tagen')+')':''}.</p>${pickRow(D.ans==='yes','rainAns','yes','🌧️','Ja, es hat geregnet','Ich sage, wann und wie viel')}${pickRow(D.ans==='no','rainAns','no','☀️','Nein, kein Regen','Die App rechnet mit 0 mm')}${pickRow(D.ans==='wx','rainAns','wx','🤷','Weiss nicht','Die App nimmt den Wetterdienst')}${note('',wl)}`];
+    if(D.step===2)return ['Wann hat es geregnet? 📅',bar+`<p class="hint" style="margin-top:0">Wähle alles, was zutrifft.</p><div class="chips" style="flex-wrap:wrap">${RAIN_DAYS.map(([k,t])=>chip(D.days.includes(k),'rainDay',k,t)).join('')}</div><p class="hint" style="margin:10px 4px">Regen von vor mehr als 7 Tagen zählt nicht mehr. Je weiter zurück, desto weniger zählt er heute: von gestern fast alles, von vor 4–7 Tagen etwa die Hälfte.</p><p class="err" id="rainErr" role="alert"></p><div class="stack">${btn('Weiter: Menge','rainNext','3','primary')}${btn('‹ Zurück','rainNext','1','link')}</div>`];
+    const days=RAIN_DAYS.filter(([k])=>D.days.includes(k)),sum=days.reduce((x,[k])=>x+(+D.mm[k]||0),0);
+    return ['Wie viel hat es geregnet? 💧',bar+`<p class="hint" style="margin-top:0">1 mm Regen = 1 Liter pro m².</p>${days.map(([k,t])=>`<h3 style="margin:10px 0 6px">${t}</h3><div class="chips" style="flex-wrap:wrap">${RAIN_AMT.map(([v,l])=>chip(+D.mm[k]===v,'rainAmt',k+'|'+v,l+' · '+v+' mm')).join('')}</div><div class="arearow" style="margin-top:6px"><label for="rmm_${k}">Oder genau, vom Regenmesser</label>${numInp('rmm_'+k,D.mm[k]&&!RAIN_AMT.some(([v])=>v===+D.mm[k])?D.mm[k]:'','min="0" max="300" step="0.5" data-rmm="'+k+'"')}<span>mm</span></div>`).join('')}
+      <div id="rainSum">${note(sum?'ok':'',sum?'Zusammen <b>'+mm(sum)+'</b>'+(f&&f.past24!=null?' · Wetterdienst '+mm((f.past24||0)+(f.past27||0)):'')+'. Die App rechnet mit deinem Wert.':'Wähle für jeden Tag eine Menge.')}</div><p class="err" id="rainErr" role="alert"></p><div class="stack">${btn('Übernehmen','rainDone','','primary')}${btn('‹ Zurück','rainNext','2','link')}</div>`]},
+  meter:()=>['Hast du einen Feuchtemesser? 📟',`<p class="hint" style="margin-top:0">Ein Bodenfeuchte-Messgerät zeigt, wie nass die Erde ist, meist in Prozent. Die App fragt dann im Tagescheck nach dem Wert statt nach der Fingerprobe.</p>${pickRow(S.meter===true,'meterSet','1','📟','Ja, ich habe einen','Im Tagescheck den Wert eintragen')}${pickRow(S.meter===false,'meterSet','0','✋','Nein, Fingerprobe','Wie bisher')}<p class="hint" style="margin-top:8px">Ändern kannst du das unter «Mehr».</p>`],
   soil(k){
     const m=checkDraft().m[k];if(!m)return null;
+    if(S.meter)return [`${kName(k)}: Welchen Wert zeigt der Feuchtemesser? 📟`,`<div class="arearow" style="margin-top:0"><label for="sens">Bodenfeuchte</label>${numInp('sens',m.s,'min="0" max="60" step="0.5" data-sens="1"')}<span>%</span></div><p class="hint" id="sensH" style="margin:6px 4px 0">${sensWord(m.s)}</p>
+      <p class="hint" style="margin:8px 4px">${potK(kk(k))?'Miss etwa 2 cm tief in der Topferde.':'Miss etwa 5 cm tief im Wurzelbereich, nicht in einer Senke und nicht direkt nach dem Giessen.'} Richtwert: unter 15 % trocken · 15–30 % gut · über 30 % nass.</p><div class="stack">${btn('Wert übernehmen','sensSet',k,'primary')}</div>
+      ${fold('Nicht gemessen? Fingerprobe',[1,2,3,4,5].map(f=>pickRow(m.s===''&&String(m.f)===String(f),'soilSet',k+':'+f,FINGER_E[f],...FT(f))).join(''),false)}`];
     return [`${kName(k)}: Wie fühlt sich die Erde an?`,'<p class="hint">'+(potK(kk(k))?'Stecke einen Finger etwa 2 cm tief in die Topferde.':'Stecke einen Finger etwa 5 cm tief in die Erde.')+'</p>'+[1,2,3,4,5].map(f=>pickRow(m.s===''&&String(m.f)===String(f),'soilSet',k+':'+f,FINGER_E[f],...FT(f))).join('')+fold('Ich habe ein Messgerät',`<div class="arearow" style="margin-top:0"><label for="sens">Bodenfeuchte</label>${numInp('sens',m.s,'min="0" max="60" step="0.5"')}<span>%</span></div><p class="hint" style="margin:8px 0">Miss dort, wo die Wurzeln sind, nicht in einer Senke oder direkt neben dem Regner. Nach Regen oder Giessen etwa einen Tag warten.</p>${btn('Wert übernehmen','sensSet',k,'primary')}`,m.s!=='')];
   },
   rain(k){
@@ -2278,7 +2303,7 @@ function setLoc(L){
   save();if(sheet)closeSheet();render();loadWx();
   toast(DEMO?'Ort gewählt: '+L.name+' (nur in der Demo)':'Ort gespeichert: '+L.name);
 }
-function stepItem(k){if(k==='r24'||k==='r27')openSheet('rain',k);else if(k==='last')openSheet('last');else openSheet('soil',k.slice(2))}
+function stepItem(k){if(k==='rain'){const r=checkDraft().rain;rainDraft=r?{ans:r.ans,step:1,days:Object.keys(r.d||{}).filter(x=>+r.d[x]),mm:{...(r.d||{})}}:{ans:'',step:1,days:[],mm:{}};openSheet('rainAsk');return}if(k==='meter'){openSheet('meter');return}if(k==='r24'||k==='r27')openSheet('rain',k);else if(k==='last')openSheet('last');else openSheet('soil',k.slice(2))}
 function afterItem(){save();closeSheet();render()}
 // Die empfindliche Rasenstelle ist Teil des Rasens: ihre Fläche wird beim Rasen abgezogen
 const num=v=>parseFloat(String(v==null?'':v).replace(',','.'))||0;
@@ -2407,6 +2432,12 @@ const actions={
     if(t.ok){t.ok=false;t.user=true;save();render();stepItem(k);return}
     t.ok=true;save();render();
   },
+  rainAns(v){rainDraft.ans=v;if(v==='yes'){rainDraft.step=2;drawSheet();return}const c=checkDraft();c.rain={ans:v,d:{},ok:true};afterItem()},
+  rainDay(k){const d=rainDraft.days;rainDraft.days=d.includes(k)?d.filter(x=>x!==k):[...d,k];drawSheet()},
+  rainNext(v){if(v==='3'&&!rainDraft.days.length){$('rainErr').textContent='Bitte mindestens einen Tag wählen.';return}rainDraft.step=+v;drawSheet()},
+  rainAmt(v){const [k,x]=v.split('|');rainDraft.mm[k]=+x;drawSheet()},
+  rainDone(){const D=rainDraft,d={};for(const k of D.days){const v=+D.mm[k];if(!(v>0)){$('rainErr').textContent='Bitte für jeden gewählten Tag eine Menge angeben.';return}d[k]=v}const c=checkDraft();c.rain={ans:'yes',d,ok:true};rainDraft=null;afterItem();const rc=rainCalc(c.rain);toast('Regen: '+mm(rc.sum)+', wirksam '+mm(rc.eff))},
+  meterSet(v){S.meter=v==='1';save();closeSheet();render();toast(S.meter?'Im Tagescheck trägst du jetzt den Messwert ein.':'Die App fragt weiter nach der Fingerprobe.')},
   soilSet(v){const [k,f]=v.split(':');checkDraft().m[k]={f,s:'',ok:true};afterItem()},
   sensSet(k){const v=clampN(($('sens')||{}).value,0,60);if(v===null){toast('Bitte einen Wert zwischen 0 und 60 % eintragen.');return}checkDraft().m[k]={f:'',s:v,ok:true};afterItem()},
   rainSet(v){const [k,x]=v.split(':');checkDraft()[k]={v:+x,ok:true,user:true};afterItem()},
@@ -2610,7 +2641,7 @@ let sizeFmt=null;
 const checkWx=f=>({f24:f.f24||0,f23:f.f23||0,f47:f.f47||0,tmax:f.tmax,tmin:f.tmin,wind:f.wind||0,at:f.at||'',man:!!f.man});
 function guessPlantZone(kind){const all=watered(),here=all.filter(k=>kz(k)===S.zi),ks=here.length?here.concat(all.filter(k=>kz(k)!==S.zi)):all,w={'🌳':['tree'],'🌿':['shrub'],'🌸':['bed','dry'],'🥕':['veg','bed'],'🌱':['veg','bed'],'🪴':['pot','bed']}[kind]||[];for(const b of w){const f=ks.find(k=>kk(k)===b);if(f)return f}return ks[0]}
 document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-action]');if(b&&!b.disabled)actions[b.dataset.action](b.dataset.value||'',b)});
-document.addEventListener('input',e=>{const d=e.target.dataset;if(d.plq){const q=e.target.value.trim().toLowerCase();document.querySelectorAll('[data-pn]').forEach(b=>{b.hidden=!!q&&!b.dataset.pn.includes(q)});if(q)document.querySelectorAll('.sheet details').forEach(x=>{x.open=!!x.querySelector('[data-pn]:not([hidden])')})}if(d.plt){const gi=plibGroup(e.target.value),g=$('plLibG'),h=$('plLibH');if(g&&gi>=0)g.value=gi;if(h)h.textContent=gi>=0?'Aus der Liste: '+PLIB[gi][0]+' '+PLIB[gi][1]:e.target.value.trim()?'Nicht in der Liste: Wähl die Gruppe, die App merkt sich die Pflanze.':'Tipp die ersten Buchstaben: Die App schlägt Pflanzen aus der Liste vor.'}if(d.crw)cropLen();if(d.crl){e.target.dataset.u='1';cropLen()}if(d.roomn){const [pre,i]=d.roomn.split('|'),l=pre==='w'?wiz.rooms:zrooms;if(l&&l[+i])l[+i].n=e.target.value}if(d.pick){const pk=sheet?zpicks:wiz.picks;if(d.pick==='lawnS'){lawnShift(pk,num(e.target.value)-num(pk.lawnS));const l=$('ar_lawn');if(l&&pk.lawn!=null)l.value=pk.lawn}pk[d.pick]=e.target.value;const ps=$('pickSum');if(ps)ps.textContent=pickSum(pk)}if(d.gsz){const w=num(($('gw')||{}).value),l=num(($('gl')||{}).value),a=$('gArea');if(a)a.textContent=w&&l?m2(w*l):'–';const c=$('gCmp');if(c&&w&&l)c.textContent=sizeCmp(w*l,$('waSum')?wsaTotal():Object.entries(S.areas).filter(([k])=>ZONES[k]&&!ZONES[k].room).reduce((x,[,v])=>x+v,0))}if(d.wsa){const k=d.wsa,v=num(e.target.value);if(k==='lawnS'){const l=$('wa_lawn');if(l){l.value=Math.max(1,Math.round((num(l.value)-(v-num(d.prev)))*10)/10)}}d.prev=v;const ws=$('waSum');if(ws)ws.textContent=m2(wsaTotal());const w=num(($('gw')||{}).value),l=num(($('gl')||{}).value),c=$('gCmp');if(c&&w&&l)c.textContent=sizeCmp(w*l,wsaTotal())}if(d.wzname&&wiz)wiz.names[+d.wzname]=e.target.value});
+document.addEventListener('input',e=>{const d=e.target.dataset;if(d.sens){const h=$('sensH');if(h)h.textContent=sensWord(e.target.value)}if(d.rmm&&rainDraft){const v=num(e.target.value);if(v>0)rainDraft.mm[d.rmm]=v;else delete rainDraft.mm[d.rmm];const days=RAIN_DAYS.filter(([k])=>rainDraft.days.includes(k)),sum=days.reduce((x,[k])=>x+(+rainDraft.mm[k]||0),0),el=$('rainSum');if(el)el.innerHTML=note(sum?'ok':'',sum?'Zusammen <b>'+mm(sum)+'</b>. Die App rechnet mit deinem Wert.':'Wähle für jeden Tag eine Menge.')}if(d.plq){const q=e.target.value.trim().toLowerCase();document.querySelectorAll('[data-pn]').forEach(b=>{b.hidden=!!q&&!b.dataset.pn.includes(q)});if(q)document.querySelectorAll('.sheet details').forEach(x=>{x.open=!!x.querySelector('[data-pn]:not([hidden])')})}if(d.plt){const gi=plibGroup(e.target.value),g=$('plLibG'),h=$('plLibH');if(g&&gi>=0)g.value=gi;if(h)h.textContent=gi>=0?'Aus der Liste: '+PLIB[gi][0]+' '+PLIB[gi][1]:e.target.value.trim()?'Nicht in der Liste: Wähl die Gruppe, die App merkt sich die Pflanze.':'Tipp die ersten Buchstaben: Die App schlägt Pflanzen aus der Liste vor.'}if(d.crw)cropLen();if(d.crl){e.target.dataset.u='1';cropLen()}if(d.roomn){const [pre,i]=d.roomn.split('|'),l=pre==='w'?wiz.rooms:zrooms;if(l&&l[+i])l[+i].n=e.target.value}if(d.pick){const pk=sheet?zpicks:wiz.picks;if(d.pick==='lawnS'){lawnShift(pk,num(e.target.value)-num(pk.lawnS));const l=$('ar_lawn');if(l&&pk.lawn!=null)l.value=pk.lawn}pk[d.pick]=e.target.value;const ps=$('pickSum');if(ps)ps.textContent=pickSum(pk)}if(d.gsz){const w=num(($('gw')||{}).value),l=num(($('gl')||{}).value),a=$('gArea');if(a)a.textContent=w&&l?m2(w*l):'–';const c=$('gCmp');if(c&&w&&l)c.textContent=sizeCmp(w*l,$('waSum')?wsaTotal():Object.entries(S.areas).filter(([k])=>ZONES[k]&&!ZONES[k].room).reduce((x,[,v])=>x+v,0))}if(d.wsa){const k=d.wsa,v=num(e.target.value);if(k==='lawnS'){const l=$('wa_lawn');if(l){l.value=Math.max(1,Math.round((num(l.value)-(v-num(d.prev)))*10)/10)}}d.prev=v;const ws=$('waSum');if(ws)ws.textContent=m2(wsaTotal());const w=num(($('gw')||{}).value),l=num(($('gl')||{}).value),c=$('gCmp');if(c&&w&&l)c.textContent=sizeCmp(w*l,wsaTotal())}if(d.wzname&&wiz)wiz.names[+d.wzname]=e.target.value});
 document.addEventListener('change',e=>{
   const t=e.target,d=t.dataset;
   if(d.hdn&&headDraft)headDraft.n=t.value.trim();if(d.hdm&&headDraft)headDraft.model=t.value.trim();
