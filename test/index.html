@@ -1674,15 +1674,21 @@ function vZones(){
   const sub=ks.length?(multi()?S.zones.length+' Zonen · ':'')+`${ks.length} ${ks.length===1?'Bereich':'Bereiche'}`+(tot?' · '+m2(tot):''):'Was wächst in deinem Garten?';
   const pl=S.zones.flatMap((Z,i)=>Z.plants.map((p,j)=>({p,i,j})));
   // Namen, die bei einem Bereich stehen (z. B. Hecke «Thuja»), zählen als Pflanzen des ganzen Bereichs
-  const bpl=S.zones.flatMap((Z,i)=>Object.keys(Z.info||{}).filter(k=>Z.areas[k]!=null&&ZONES[k]&&!ZONES[k].room).flatMap(k=>String((Z.info[k]||{}).names||'').split(/,\s*/).filter(Boolean).filter(n=>!Z.plants.some(p=>p.name===n)).map(n=>({n,i,k}))));
-  const bCard=({n,i,k})=>card({e:ZONE_EMOJI[k][0],tone:ZONE_EMOJI[k][1],title:esc(n),line:withZone(i,()=>bName(i,k))+' · ganzer Bereich'+(multi()?' · '+esc(zName(i)):''),act:'sheet',val:'zone:'+K(i,k)});
+  // Alle Pflanzen einer Zone: auch Rasen (mit Rasentyp) und Bereiche, deren Pflanzen nur beim Bereich stehen oder noch offen sind
+  const bpl=S.zones.flatMap((Z,i)=>withZone(i,()=>Object.keys(areaOf())).filter(k=>ZONES[k]&&ZONES[k].watered&&!ZONES[k].room&&k!=='none').sort((a,b)=>(a.startsWith('lawn')?0:1)-(b.startsWith('lawn')?0:1)).flatMap(k=>{const inf=(Z.info||{})[k]||{};
+    if(k==='lawn'||k==='lawnS'){const t=LAWN_T.find(x=>x[0]===inf.type);return [{n:(t?t[1]:'Rasen')+(k==='lawnS'?' (empfindliche Stelle)':''),i,k,open:!t?'Rasentyp noch offen':''}]}
+    const nm=String(inf.names||'').split(/,\s*/).filter(Boolean).filter(n=>!Z.plants.some(p=>p.name===n));
+    if(nm.length)return nm.map(n=>({n,i,k}));
+    if(Z.plants.some(p=>withZone(i,()=>plantZone(p))===k))return [];
+    return [{n:ZONES[k].n,i,k,open:k==='tree'?'Bäume noch nicht eingetragen':'Art noch offen'}]}));
+  const bCard=({n,i,k,open})=>card({e:ZONE_EMOJI[k][0],tone:ZONE_EMOJI[k][1],title:esc(n),line:(open?open+' · ':'')+(esc(n)===ZONES[k].n||k.startsWith('lawn')?'':ZONES[k].n.replace(' (Lavendel …)','')+' · ')+m2(withZone(i,()=>areaK(K(i,k))))+' · ganzer Bereich',act:'sheet',val:'zone:'+K(i,k)});
   const plCard=({p,i,j})=>card({e:p.kind,tone:'mint',title:esc(p.name),line:(p.kind==='🌳'&&!ptrees().includes(p.name)?'Baumart noch offen · ':'')+withZone(i,()=>{const z=plantZone(p);return ZONES[z]?bName(i,z):'Kein Bereich'})+(p.d?' · Krone '+fmtN(p.d)+' m':'')+(p.r!=null?' · im Plan':'')+(p.isNew?' · Anwachsphase noch '+Math.max(1,Math.ceil((42-(Date.now()-new Date((p.newAt||todayStr())+'T12:00'))/864e5)/7))+' Wochen':''),act:'sheet',val:'plant:'+i+'~'+j});
   const zt=zTab;
   return `<div class="page">${head('Zonen',sub)}${testBar()}${demoBar()}${impBar()}${ks.length?vPhase():''}
   ${ks.length?sec('Deine Angaben'):''}
   <div style="margin:4px 0 6px">${seg('zTab',[['b','Bereiche'],['p','Pflanzen'+(pl.length+bpl.length?' ('+(pl.length+bpl.length)+')':'')],['w','Bewässerung']],zt)}</div>
   ${zt==='b'?zonesTop()+S.zones.map((Z,i)=>zoneBlock(i)).join(''):''}
-  ${zt==='p'?(multi()?S.zones.map((Z,i)=>{const l=pl.filter(x=>x.i===i),b=bpl.filter(x=>x.i===i);return sec((Z.kind==='in'?'🪴 ':'')+esc(Z.name),l.length+b.length?l.length+b.length+'':'')+l.map(plCard).join('')+b.map(bCard).join('')}).join(''):sec('Pflanzen',pl.length+bpl.length?pl.length+bpl.length+'':'')+pl.map(plCard).join('')+bpl.map(bCard).join(''))
+  ${zt==='p'?(multi()?S.zones.map((Z,i)=>{const l=pl.filter(x=>x.i===i),b=bpl.filter(x=>x.i===i);return sec((Z.kind==='in'?'🪴 ':'')+esc(Z.name),l.length+b.length?l.length+b.length+'':'')+b.filter(x=>x.k.startsWith('lawn')).map(bCard).join('')+l.map(plCard).join('')+b.filter(x=>!x.k.startsWith('lawn')).map(bCard).join('')}).join(''):sec('Pflanzen',pl.length+bpl.length?pl.length+bpl.length+'':'')+bpl.filter(x=>x.k.startsWith('lawn')).map(bCard).join('')+pl.map(plCard).join('')+bpl.filter(x=>!x.k.startsWith('lawn')).map(bCard).join(''))
     +card({e:'➕',tone:'rose',title:'Pflanze hinzufügen',line:'Aus der Liste wählen und im Plan setzen',act:'sheet',val:'addPlant'})
     +(pl.length?'':'<p class="hint" style="margin:8px 4px">Hier erscheinen alle Bäume, Hecken und Pflanzen, die du einträgst oder im Plan setzt.</p>'):''}
   ${zt==='w'?`${sec('Bewässerung',S.hasIrr&&S.systems.length?S.systems.length+'':'')}
