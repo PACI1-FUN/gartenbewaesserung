@@ -375,9 +375,9 @@ const ZONE_EMOJI={lawn:['🌱','leaf'],lawnS:['🌾','sun'],bed:['🌷','rose'],
 ROOMK.forEach(k=>{ZONE_EMOJI[k]=['🪴','peach'];TIPS[k]=TIPS.pot});
 
 let DEMO=false,demoSc=0,saveWarned=false;
-let S=load()||freshState();
 // Testversion unter /test/ speichert getrennt von der normalen App
 const SK=location.pathname.includes('/test/')?'gartenwasser.test':'gartenwasser',TESTV=SK!=='gartenwasser';
+let S=load()||freshState();
 function load(){try{return JSON.parse(localStorage.getItem(SK)||'null')}catch(e){return null}}
 function save(){if(DEMO)return;try{localStorage.setItem(SK,JSON.stringify(S))}catch(e){if(!saveWarned){saveWarned=true;toast('Speichern ist in diesem Browser nicht möglich.')}}}
 
@@ -1721,6 +1721,14 @@ function prefillPlan(){
   e.slice(1).forEach(([k,v])=>{let n=Math.round(v/g.cellArea);while(n-->0&&p<max)S.cells[ord[p++]]=k});
   planPre=e[0][0];tool=(e[1]||['none'])[0];save();
 }
+// Plan-Bild je Zone dauerhaft im Browser (IndexedDB), Schlüssel über Z.imgId
+const PIMG={},POIMG={};let idbP=null;
+const idb=()=>idbP||(idbP=new Promise((ok,no)=>{try{const r=indexedDB.open(SK+'.bilder',1);r.onupgradeneeded=()=>r.result.createObjectStore('b');r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)}catch(e){no(e)}}));
+async function idbDo(mode,fn){try{const d=await idb();return await new Promise((ok,no)=>{const t=d.transaction('b',mode),q=fn(t.objectStore('b'));t.oncomplete=()=>ok(q&&q.result);t.onerror=()=>no(t.error)})}catch(e){return null}}
+function setImg(img,orig){if(DEMO){planImg=img;return}const Z=S.zones[S.zi];if(!Z)return;Z.imgId=Z.imgId||('z'+Date.now().toString(36)+Math.random().toString(36).slice(2,6));planImg=img;PIMG[Z.imgId]=img;if(orig!==undefined)POIMG[Z.imgId]=orig;save();
+  idbDo('readwrite',o=>{if(img)o.put(img,Z.imgId);else o.delete(Z.imgId);if(orig!==undefined){if(orig)o.put(orig,'o'+Z.imgId);else o.delete('o'+Z.imgId)}})}
+function syncImg(){if(DEMO)return;const Z=S.zones[S.zi];const id=Z&&Z.imgId;planImg=id&&PIMG[id]||'';if(id&&POIMG[id]&&!planOrig)planOrig=POIMG[id]}
+async function loadImgs(){for(const Z of S.zones){if(!Z.imgId)continue;const a=await idbDo('readonly',o=>o.get(Z.imgId)),b=await idbDo('readonly',o=>o.get('o'+Z.imgId));if(a)PIMG[Z.imgId]=a;if(b)POIMG[Z.imgId]=b}syncImg();if(view==='plan'||view==='wiz')render()}
 function openPlan(mode){
   if(S.hasIrr===false&&mode==='i')mode='z';
   if(S.zones[S.zi].kind==='in'){const o=S.zones.findIndex(z=>z.kind!=='in');if(o<0){toast('Im Haus gibt es keinen Plan.');return}S.zi=o;geom()}
@@ -1735,7 +1743,7 @@ function vPlan(){
     :Object.entries(ZONES).filter(([k,z])=>!z.room).map(([k,z])=>chip(tool===k,'tool',k,k==='tree'?'🌳 Baum setzen':`<span class="sw" style="background:${z.c}"></span>${k==='none'?'Haus, Weg, Terrasse':z.n}`)).join('')+chip(tool==='plant','tool','plant','🌸 Pflanze')+chip(tool==='erase','tool','erase','🧽 Radieren');
   const hc=sys.map((s,n)=>[s,n]).filter(([s])=>isSpray(s.type)&&s.count).map(([s,n])=>esc(s.name||IRR_NAMES[s.type])+': '+S.zones.reduce((x,z)=>x+(z.heads||[]).filter(h=>h.s===n+1).length,0)+' von '+s.count+' gesetzt').join(' · ');
   const hint=i?(ihead?(hc?'<b>'+hc+'.</b> ':'')+`<b>1.</b> Tippe dorthin, wo ein Regner steht. <b>2.</b> Wähle Strang und Regner. <b>3.</b> Stell Reichweite und Winkel ein. Die App färbt die Fläche ein. Einen gesetzten Regner <b>ziehen</b> verschiebt ihn, kurz antippen ändert oder entfernt ihn.`:`Male die <b>ganze Fläche</b>, die diese Bewässerung nass macht, nicht nur einen Punkt.${spray?' Regner selbst setzt du mit «📍 Regner setzen».':''} Ein Feld nochmals antippen entfernt es.`)
-    :tool==='tree'?'Tippe dorthin, wo ein Baum steht. Er erscheint als runde Krone. Nochmals antippen: Name und Grösse der Krone ändern.':tool==='plant'?'Tippe auf das Feld, wo die Pflanze steht.':'Fahre mit dem Finger über die Felder. Ein gefärbtes Feld nochmals antippen entfernt es.';
+    :tool==='tree'?'Tippe dorthin, wo ein Baum steht. Er erscheint als runde Krone. Einen Baum <b>ziehen</b> verschiebt ihn, kurz antippen ändert Name, Baumart und Krone.':tool==='plant'?'Tippe auf das Feld, wo die Pflanze steht.':'Fahre mit dem Finger über die Felder. Ein gefärbtes Feld nochmals antippen entfernt es.';
   const inW=wiz&&wiz.planZone!=null,wzs=inW?zoneSystems(S.zi):[];
   const wNote=inW?`<p class="note" style="margin:0 0 8px"><b>${i?'Letzter Schritt: Bewässerung einzeichnen':'Plan: Bereiche und Pflanzen'}</b><br>${i?'Setze die Regner oder male die Fläche, die nass wird. Dann «Weiter».':'Prüfe die Flächen, setze Bäume und Pflanzen. '+(wzs.length?'Danach zeichnest du die Bewässerung ein.':'Dann «Weiter».')}</p>`:'';
   return `<div class="plan"><div class="wiz-top"><button type="button" class="back" data-action="planBack">${icon('back')}Zurück</button><span>${inW&&multi()?'Zone '+(S.zi+1)+' von '+S.zones.length+' · ':''}${multi()?esc(zName(S.zi))+' zeichnen':'Garten zeichnen'}</span><button type="button" data-action="planDone" aria-label="Schliessen">${icon('x')}</button></div>
@@ -1762,7 +1770,7 @@ function sizeGrid(){
   const w=Math.min(window.innerWidth,760)-24,h=Math.max(300,window.innerHeight-(activeSystems().length?384:316));
   const cs=Math.max(8,Math.min(Math.floor((w-GC+1)/GC),Math.floor((h-GR+1)/GR),34));
   CS=cs;e.style.setProperty('--cs',cs+'px');e.style.gridTemplateColumns=`repeat(${GC},${cs}px)`;
-  const t=$('tplImg');if(t)Object.assign(t.style,{objectFit:planCut?'fill':'contain',left:g.ox*(cs+1)+'px',top:g.oy*(cs+1)+'px',width:g.gcols*(cs+1)-1+'px',height:g.grows*(cs+1)-1+'px'});
+  const t=$('tplImg');if(t)Object.assign(t.style,{objectFit:planCut||(S.zones[S.zi]||{}).imgId&&POIMG[(S.zones[S.zi]||{}).imgId]?'fill':'contain',left:g.ox*(cs+1)+'px',top:g.oy*(cs+1)+'px',width:g.gcols*(cs+1)-1+'px',height:g.grows*(cs+1)-1+'px'});
 }
 function styleCell(d,i,g){
   d.className='cell';d.style.background='';d.textContent='';
@@ -1808,13 +1816,18 @@ const treeAt=i=>{const r=Math.floor(i/GC),c=i%GC,g=geom();return S.plants.findIn
 const headAt=(i,tol=0)=>{const r=Math.floor(i/GC),c=i%GC,H=S.zones[S.zi].heads||[];let b=-1,bd=99;H.forEach((h,j)=>{const d=Math.max(Math.abs(h.r-r),Math.abs(h.c-c));if(d<=tol&&d<bd){bd=d;b=j}});return b};
 function cellAt(e){const el=document.elementFromPoint(e.clientX,e.clientY),c=el&&el.closest&&el.closest('.cell');return c?parseInt(c.dataset.i):null}
 const afterLift=fn=>{let done=false;const go=()=>{if(done)return;done=true;setTimeout(fn,60)};window.addEventListener('pointerup',go,{once:true});setTimeout(go,700)};
+// Baum ziehen: verschiebt die Krone, kurz antippen öffnet Name, Baumart und Krone
+function treeDrag(t,i,g0){const p=S.plants[t];let moved=false,last=i;
+  const mv=ev=>{const k=cellAt(ev);if(k==null||k===last||!inGarden(k,g0))return;if(!moved){pushUndo();moved=true}last=k;stampTree(p,false);p.r=Math.floor(k/GC);p.c=k%GC;stampTree(p,true);drawGrid()};
+  const up=()=>{removeEventListener('pointermove',mv);removeEventListener('pointerup',up);removeEventListener('pointercancel',up);if(moved){save();drawGrid();toast(esc(p.name||'Baum')+' verschoben')}else setTimeout(()=>openSheet('plant',t),60)};
+  addEventListener('pointermove',mv);addEventListener('pointerup',up);addEventListener('pointercancel',up)}
 function gridDown(e){
   const i=cellAt(e);if(i===null)return;
   const g0=geom(),r0=Math.floor(i/GC),c0=i%GC;
   // Baum setzen: runde Krone, nochmals tippen öffnet Name und Grösse
   if(planMode==='z'&&tool==='tree'){
     if(!inGarden(i,g0))return;const t=treeAt(i);
-    if(t>=0){afterLift(()=>openSheet('plant',t));return}
+    if(t>=0){treeDrag(t,i,g0);return}
     pushUndo();const nm=plantDraft&&plantDraft.kind==='🌳'&&plantDraft.name?plantDraft.name:'';const src=plantDraft&&plantDraft.src;
     if(src){S.plants=S.plants.filter(q=>q!==src)}
     const p={r:r0,c:c0,name:nm||'Baum',kind:'🌳',isNew:!!(plantDraft&&plantDraft.isNew),d:treeD,under:{}};stampTree(p,true);S.plants.push(p);plantDraft=null;save();drawGrid();
@@ -1844,7 +1857,7 @@ function gridDown(e){
     let done=false;const go=()=>{if(done)return;done=true;setTimeout(open,60)};window.addEventListener('pointerup',go,{once:true});setTimeout(go,700);
     return;
   }
-  if(planMode==='z'&&S.cells[i]==='tree'&&treeAt(i)>=0){const t=treeAt(i);afterLift(()=>openSheet('plant',t));return}
+  if(planMode==='z'&&S.cells[i]==='tree'&&treeAt(i)>=0){treeDrag(treeAt(i),i,g0);return}
   // Ein Feld mit derselben Farbe nochmals antippen: dieser Strich entfernt
   paintErase=planMode==='z'?(tool!=='erase'&&S.cells[i]===tool):(itool!=='erase'&&S.icells[i]===parseInt(itool));
   pushUndo();lawnSBefore=planMode==='z'?(drawnAreas().lawnS||0):null;painting=true;paintAt(i);
@@ -1871,6 +1884,7 @@ addEventListener('resize',sizeGrid);
 
 /* Rahmen */
 function render(top){
+  if(!DEMO&&!(cropBack&&sheet&&sheet.name==='crop'))syncImg();
   const a=document.activeElement,key=a&&a.dataset&&a.dataset.action&&app.contains(a)?[a.dataset.action,a.dataset.value,a.className]:null;
   const fid=a&&a.id&&app.contains(a)?a.id:null,fval=fid==='locq'?a.value:null,y=scrollY,sc=app.querySelector('.chips.scroll'),sx=sc?sc.scrollLeft:0;
   const started=S.started||S.done||ready()||DEMO;
@@ -2210,13 +2224,13 @@ async function useMaterial(mat,label,kind){
   if(canAI()){setBusy('Wird ausgewertet … Das kann bis zu einer Minute dauern.');try{n=await(kind==='irr'?aiIrr:aiExtract)(mat.blobs,mat.text)}catch(e){n=null}}
   if(kind==='irr'){
     if(!n||!Array.isArray(n.systems)||!n.systems.length){const l=sysFromLegacy(parseText(mat.text).irr);n=l?{systems:[l],grid:null}:null}
-    if(n){const c=applyIrr(n);if(img)planImg=img;closeSheet();tab='zonen';view='main';render(true);toast(c?c+(c===1?' Bewässerung':' Bewässerungen')+' hinzugefügt. Bitte prüfen.':'Es sind höchstens 9 Bewässerungen möglich.');return}
-    if(img){planImg=img;tplOn=true;openPlan(activeSystems().length?'i':'z');toast('Zeichne die Bewässerung auf deinem Bild nach.')}else toast('Darin war keine Bewässerung zu erkennen.');
+    if(n){const c=applyIrr(n);if(img)setImg(img);closeSheet();tab='zonen';view='main';render(true);toast(c?c+(c===1?' Bewässerung':' Bewässerungen')+' hinzugefügt. Bitte prüfen.':'Es sind höchstens 9 Bewässerungen möglich.');return}
+    if(img){setImg(img);tplOn=true;openPlan(activeSystems().length?'i':'z');toast('Zeichne die Bewässerung auf deinem Bild nach.')}else toast('Darin war keine Bewässerung zu erkennen.');
     return;
   }
   if(!n&&mat.text.trim()){const t=parseText(mat.text);if(t.garden.w||t.irr.type||t.garden.soil)n=t}
   if(n)offerImport(n,label,img);
-  else if(img){planImg=img;tplOn=true;S.started=true;save();openPlan('z');if(!sheet)toast('Zeichne deinen Garten auf dem Bild nach.')}
+  else if(img){setImg(img);tplOn=true;S.started=true;save();openPlan('z');if(!sheet)toast('Zeichne deinen Garten auf dem Bild nach.')}
   else toast('Darin war kein Garten zu erkennen.');
 }
 function offerImport(n,label,img){
@@ -2226,7 +2240,7 @@ function offerImport(n,label,img){
 function doImport(){
   const {n,label,img}=pendingImport;pendingImport=null;if(DEMO)endDemo();
   const own=!!n.own;applyImport(n,label);if(own){S.imp=null;S.sized=true;S.done=ready()}
-  planImg=img||'';UNDO.length=0;fc=null;view='main';tab=ready()?'zonen':'heute';recheck=false;save();closeSheet();render(true);loadWx();
+  setImg(img||'');UNDO.length=0;fc=null;view='main';tab=ready()?'zonen':'heute';recheck=false;save();closeSheet();render(true);loadWx();
   if(own)toast('Dein Garten ist wieder da.');else if(planIssues(S.zi).length)openSheet('planCheck',String(S.zi));
 }
 
@@ -2246,7 +2260,7 @@ async function searchPlace(){
   locMsg='Suche …';locList=null;refresh();let list=null;
   const ctrl=new AbortController(),to=setTimeout(()=>ctrl.abort(),8000);
   try{
-    const r=await fetch('https://geocoding-api.open-meteo.com/v1/search?name='+encodeURIComponent(q)+'&count=6&language=de',{signal:ctrl.signal});
+    const r=await fetch('https://geocoding-api.open-meteo.com/v1/search?name='+encodeURIComponent(q)+'&count=6&language=de&countryCode=CH',{signal:ctrl.signal});
     if(!r.ok)throw 0;const j=await r.json();
     list=(j.results||[]).map(x=>({name:x.name+(x.admin1&&x.admin1!==x.name?', '+x.admin1:'')+(x.country_code?' ('+x.country_code+')':''),lat:Math.round(x.latitude*1000)/1000,lon:Math.round(x.longitude*1000)/1000}));
   }catch(e){}finally{clearTimeout(to)}
@@ -2471,9 +2485,9 @@ const actions={
   async cropSave(){const w=clampN(($('crW')||{}).value,1,500),l=clampN(($('crL')||{}).value,1,500);if(!w||!l){$('cropErr').textContent='Bitte Breite und Länge des Ausschnitts angeben (1 bis 500 m).';return}
     if(cropMis(w,l)&&!$('cropErr').dataset.ok){$('cropErr').dataset.ok='1';$('cropErr').textContent='Breite und Länge passen nicht zur Form des Ausschnitts (siehe oben). Tausche sie oder tippe nochmals «Ausschnitt übernehmen», wenn die Masse stimmen.';return}
     let img;try{img=await cropMake()}catch(e){$('cropErr').textContent='Der Ausschnitt liess sich nicht erstellen. Versuch es mit einem Bild (JPG oder PNG).';return}
-    const snap=snapshotSheet();planImg=img;planCut=true;tplOn=true;S.garden.w=w;S.garden.l=l;S.garden.format='rect';sizeFmt='rect';S.sized=true;reflow(snap);save();closeSheet();
+    const snap=snapshotSheet();setImg(img,planOrig);planCut=true;tplOn=true;S.garden.w=w;S.garden.l=l;S.garden.format='rect';sizeFmt='rect';S.sized=true;reflow(snap);save();closeSheet();
     if(view==='wiz'){render(true);toast('Ausschnitt übernommen: '+fmtN(w)+' × '+fmtN(l)+' m')}else{openPlan(planMode||'z');toast('Zeichne die Bereiche auf deinem Plan nach.')}},
-  cropAgain(){if(!planOrig){fileFor='tpl';$('fileIn').click();return}cropR=null;openSheet('crop')},
+  cropAgain(){const Z=S.zones[S.zi];planOrig=(Z&&Z.imgId&&POIMG[Z.imgId])||planOrig;if(!planOrig){fileFor='tpl';$('fileIn').click();return}cropR=null;openSheet('crop')},
   plibAdd(){const n=(($('plibName')||{}).value||'').trim(),g=+(($('plibG')||{}).value||0),e=$('plibErr');if(!n){e.textContent='Bitte einen Namen eingeben.';return}
     if(plib().some(x=>x[2].some(y=>y.toLowerCase()===n.toLowerCase()))){e.textContent='«'+n+'» steht schon in der Liste.';return}
     S.myPlants=[...(S.myPlants||[]),{n,g}];save();drawSheet();toast('«'+n+'» hinzugefügt: '+PLIB[g][1])},
@@ -2580,7 +2594,7 @@ const actions={
     setBusy('Wird gelesen …');try{await useMaterial({text:t,blobs:[]},'eingefügter Text','plan')}finally{setBusy('')}
   },
   impReplace(){if(pendingImport)doImport()},
-  resetDo(){S=freshState();normalizeState();fc=null;planImg='';UNDO.length=0;try{localStorage.removeItem(SK)}catch(e){}closeSheet();view='main';tab='heute';recheck=false;render(true)},
+  resetDo(){idbDo('readwrite',o=>o.clear());Object.keys(PIMG).forEach(k=>delete PIMG[k]);Object.keys(POIMG).forEach(k=>delete POIMG[k]);S=freshState();normalizeState();fc=null;planImg='';UNDO.length=0;try{localStorage.removeItem(SK)}catch(e){}closeSheet();view='main';tab='heute';recheck=false;render(true)},
   async expFile(){
     const txt=profileJson(),name='gartenbewaesserung-angaben.json',blob=new Blob([txt],{type:'application/json'});
     try{
@@ -2648,7 +2662,7 @@ let shownDay=todayStr();
 document.addEventListener('visibilitychange',()=>{if(document.hidden||DEMO||shownDay===todayStr())return;shownDay=todayStr();recheck=false;if(view==='main'&&!sheet)render(true);loadWx()});
 S.irr=S.irr||null;normalizeState();applyTheme();
 if(!DEMO&&ready()&&!S.imp)S.started=true;
-render();if(ready())loadWx();
+render();if(ready())loadWx();loadImgs();
 DZ.onChange=()=>render();
 // In der installierten App zuerst das Startbild zeigen
 setTimeout(()=>DZ.first(!(S.started||S.done||ready()||DEMO)),document.querySelector('.splash')?700:0);

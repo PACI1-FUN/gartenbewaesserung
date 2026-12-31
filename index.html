@@ -1965,7 +1965,7 @@ async function searchPlace(){
   locMsg='Suche …';locList=null;refresh();let list=null;
   const ctrl=new AbortController(),to=setTimeout(()=>ctrl.abort(),8000);
   try{
-    const r=await fetch('https://geocoding-api.open-meteo.com/v1/search?name='+encodeURIComponent(q)+'&count=6&language=de',{signal:ctrl.signal});
+    const r=await fetch('https://geocoding-api.open-meteo.com/v1/search?name='+encodeURIComponent(q)+'&count=6&language=de&countryCode=CH',{signal:ctrl.signal});
     if(!r.ok)throw 0;const j=await r.json();
     list=(j.results||[]).map(x=>({name:x.name+(x.admin1&&x.admin1!==x.name?', '+x.admin1:'')+(x.country_code?' ('+x.country_code+')':''),lat:Math.round(x.latitude*1000)/1000,lon:Math.round(x.longitude*1000)/1000}));
   }catch(e){}finally{clearTimeout(to)}
