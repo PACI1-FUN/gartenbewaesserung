@@ -1756,7 +1756,7 @@ function vMore(){
   ${sec('App')}${r('👋','sun','Dein Name',ui.name?esc(ui.name):'Für die Begrüssung','name')}${r('🌐','lilac',DZ.t('lang'),DZ.name,'lang','dz')}${DEMO?'':r('🏡','leaf','Beispielgarten','Vier Tage zum Ausprobieren','','demo')}
   ${sec('Hilfe')}${r('📖','lilac','Hilfe','Kurze Anleitung','guide')}${r('🎬','rose','Erklärvideo','4 Minuten · zeigt noch das bisherige Design','video')}${r('🔒','mint','Datenschutz','Was gespeichert und übertragen wird','privacy')}
   <p class="fine">Richtwerte, keine Messungen. Die App schaltet keine Bewässerung ein oder aus.<br>${TESTV?'Testversion 32':'Version 32'}</p>
-  <div style="margin-top:22px">${r(DZ.mark(34),'gray','DAYEZO',DZ.t('claim'),'dayezo','dz')}</div>${sec('Darstellung')}${seg('theme',[['light','☀️ Hell'],['dark','🌙 Dunkel'],['auto','Wie das Gerät']],ui.theme)}</div>`;
+  ${sec('Darstellung')}${seg('theme',[['light','☀️ Hell'],['dark','🌙 Dunkel'],['auto','Wie das Gerät']],ui.theme)}<div style="margin-top:22px">${r(DZ.mark(34),'gray','DAYEZO',DZ.t('claim'),'dayezo','dz')}</div></div>`;
 }
 const SUN={'1.15':'überwiegend sonnig','1':'gemischt','0.8':'überwiegend schattig'};
 
