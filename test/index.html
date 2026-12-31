@@ -431,6 +431,7 @@ function snapshotSheet(){
 }
 
 function reflow(snap){
+  if((S.zones[S.zi].cut||[]).length){S.zones[S.zi].cut=[];setTimeout(()=>toast('Die Masse haben sich geändert: Schneide den Plan bei Bedarf neu zu.'),400)}
   const og=snap.g,crop=a=>{const o=[];for(let r=0;r<og.grows;r++)for(let c=0;c<og.gcols;c++)o.push(a[(og.oy+r)*snap.GC+og.ox+c]||'');return o};
   geom();
   S.cells=embed(crop(snap.cells),og.gcols,og.grows);
@@ -438,7 +439,9 @@ function reflow(snap){
   S.plants=snap.plants.map(p=>p.r==null?p:({...p,...placePos(og.gcols>1?(p.c-og.ox)/(og.gcols-1):.5,og.grows>1?(p.r-og.oy)/(og.grows-1):.5)}));
 }
 
-function inGarden(i,g){const r=Math.floor(i/GC),c=i%GC;return r>=g.oy&&r<g.oy+g.grows&&c>=g.ox&&c<g.ox+g.gcols}
+let cutC=null;const cutSet=()=>{const Z=S.zones[S.zi]||{},a=Z.cut||[];if(!cutC||cutC.a!==a||cutC.n!==a.length)cutC={a,n:a.length,s:new Set(a)};return cutC.s};
+const isCut=i=>cutSet().has(i);
+function inGarden(i,g,raw){const r=Math.floor(i/GC),c=i%GC;return r>=g.oy&&r<g.oy+g.grows&&c>=g.ox&&c<g.ox+g.gcols&&(raw||!isCut(i))}
 
 function placePos(x,y){const g=geom();return {r:g.oy+Math.round(y*(g.grows-1)),c:g.ox+Math.round(x*(g.gcols-1))}}
 
@@ -1349,6 +1352,7 @@ function headCells(h){const l=cellsAround(h.r,h.c,hReach(h)),ang=h.ang||360;if(a
   return l.filter(x=>{const dy=Math.floor(x/GC)-h.r,dx=x%GC-h.c;if(!dx&&!dy)return true;const a=Math.atan2(dx,-dy)*180/Math.PI,d=Math.abs(((a-dir+540)%360)-180);return d<=ang/2+12})}
 const DIRS=[[0,'↑'],[45,'↗'],[90,'→'],[135,'↘'],[180,'↓'],[225,'↙'],[270,'←'],[315,'↖']];
 function headCover(h,_){const Z=S.zones[S.zi],s=S.systems[h.s-1]||{},keep=new Set();Z.heads.forEach(o=>{if(o!==h&&o.s===h.s)headCells(o).forEach(x=>keep.add(x))});headCells(h).forEach(x=>{if(S.icells[x]===h.s&&!keep.has(x))S.icells[x]=''})}
+const TOOLTIP={name:'Tippe auf einen Bereich, um ihn zu benennen, zum Beispiel die Hecke «Thuja» oder den Rasentyp. Auch doppelt tippen auf einen Bereich öffnet das.',cut:'Nicht jeder Garten ist rechteckig: Fahre über die Felder, die nicht zum Garten gehören. Sie werden ausgeblendet und zählen nicht mit. Nochmals darüberfahren holt sie zurück.'};
 function zonePicker(picks,act,noArea){
   return `<div class="tiles">${quickList().map(([k,n,s])=>`<button type="button" class="gopt ${picks[k]!=null?'on':''}" aria-pressed="${picks[k]!=null}" data-action="${act}" data-value="${k}"><span class="e" aria-hidden="true">${ZONE_EMOJI[k][0]}</span>${n}<small>${s}</small></button>`).join('')}</div>
   ${Object.keys(picks).length&&!noArea?`<h2 class="sec">Ungefähre Fläche</h2>${Object.entries(picks).map(([k,v])=>`<div class="arearow"><label for="ar_${k}">${ZONE_EMOJI[k][0]} ${k==='pot'?'Anzahl Töpfe':ZONES[k].n}</label>${numInp('ar_'+k,v,`min="${k==='pot'?1:.1}" max="10000" step="any" data-pick="${k}"`)}<span>${k==='pot'?'Stk.':'m²'}</span></div>`).join('')}<p class="arearow" style="margin-top:6px;font-weight:800"><span style="flex:1">Zusammen</span><span id="pickSum">${pickSum(picks)}</span></p>${picks.lawn!=null&&picks.lawnS!=null?'<p class="hint" style="margin:4px 4px 0">Die empfindliche Stelle ist Teil des Rasens: ihre Fläche wird beim Rasen abgezogen.</p>':''}<p class="hint" style="margin:8px 4px 0">${S.zones[S.zi].kind==='in'?'Schätzen genügt. Ein Fensterbrett mit Kräutern ist etwa 0,5 m².':'Schätzen genügt: 5 × 8 Schritte sind etwa 40 m².'}</p>`:''}`;
@@ -1597,7 +1601,8 @@ const CARE_G=[
  {s:'Laufend ernten, Tomaten ausgeizen.',g:'Gleichmässig, morgens am Boden; nicht über die Blätter.',t:'Mulchen hält feucht und unterdrückt Unkraut; Fruchtfolge beachten.'},
  {s:'Regelmässig ernten, nach der Blüte zurückschneiden.',g:'Mediterrane Kräuter wenig, Basilikum und Petersilie gleichmässig feucht.',t:'Keine Staunässe.'},
  {s:'Im Frühling in Form schneiden.',g:'Bei Hitze täglich prüfen, Wasser muss unten ablaufen.',t:'Frostempfindliche Pflanzen vor dem ersten Frost einräumen.'},
- {s:'Welke Blätter entfernen.',g:'Erst giessen, wenn die oberste Erde trocken ist; Untersetzer nach 15 Minuten leeren.',t:'Im Winter weniger giessen und nicht düngen.'}];
+ {s:'Welke Blätter entfernen.',g:'Erst giessen, wenn die oberste Erde trocken ist; Untersetzer nach 15 Minuten leeren.',t:'Im Winter weniger giessen und nicht düngen.'},
+ {s:'Nur vertrocknete, braune Wedel bodennah abschneiden, nie das Herz (die Spitze) kappen.',g:'Im Sommer bei Trockenheit wöchentlich durchdringend, im Kübel öfter; im Winter sparsam, keine Staunässe.',t:'Hanfpalme verträgt etwa −15 °C; bei starkem Frost Herz zubinden und mit Vlies schützen, Kübel hell und kühl überwintern.'}];
 const CARE_KW=[['birke',{s:'Blutet stark: nur im Spätsommer (August/September) schneiden.'}],['ahorn',{s:'Blutet stark: nur im Spätsommer (August/September) schneiden.'}],['walnuss',{s:'Blutet stark: nur im August/September schneiden, wenn überhaupt.'}],
  ['kirsch',{s:'Steinobst nach der Ernte im Sommer schneiden, nicht im Winter (Gummifluss).'}],['zwetschg',{s:'Steinobst nach der Ernte schneiden.'}],['pflaum',{s:'Steinobst nach der Ernte schneiden.'}],['mirabell',{s:'Steinobst nach der Ernte schneiden.'}],['aprikos',{s:'Nach der Ernte schneiden; früh blühend, vor Spätfrost schützen.'}],['pfirsich',{s:'Im Frühling zur Blüte schneiden, er trägt am einjährigen Holz.'}],['nektarin',{s:'Im Frühling zur Blüte schneiden.'}],
  ['linde',{s:'Verträgt Schnitt gut, im Spätwinter.',t:'Honigtau von Blattläusen tropft im Sommer: nicht über dem Sitzplatz.'}],['buche',{s:'Verträgt Schnitt gut; als Hecke Ende Juni schneiden.'}],['magnolie',{s:'Möglichst nicht schneiden, wenn nötig direkt nach der Blüte.'}],['japanischer ahorn',{s:'Kaum schneiden, nur im Spätsommer.',g:'Gleichmässig feucht, keine Staunässe; vor Mittagssonne schützen.'}],
@@ -1623,7 +1628,11 @@ function infoBlock(key){
   const sug=NAME_SUG[k]||[];
   return `<h3>${k==='shrub'?'Welche Hecke oder Sträucher?':k==='tree'?'Welche Bäume?':'Was wächst hier?'}</h3>${inp('biNames',inf.names||'',`type="text" maxlength="80" list="biList" data-binfo="${key}:names" placeholder="${sug.length?'z. B. '+sug.slice(0,2).join(', '):'Name eingeben'}"`)}<datalist id="biList">${sug.map(x=>`<option value="${x}">`).join('')}</datalist>${sug.length?`<div class="chips" style="margin-top:8px">${sug.slice(0,8).map(x=>chip(String(inf.names||'').split(/,\s*/).includes(x),'binfoAdd',key+'|'+x,x)).join('')}</div>`:''}`;
 }
-const infoText=(i,k)=>{const inf=((S.zones[i]||{}).info||{})[k]||{};if(inf.type){const t=LAWN_T.find(x=>x[0]===inf.type);return t?t[1]:''}return inf.names||''};
+const infoText=(i,k)=>{const Z=S.zones[i]||{},inf=(Z.info||{})[k]||{};if(inf.type){const t=LAWN_T.find(x=>x[0]===inf.type);return t?t[1]:''}
+  // Pflanzen im Bereich: beim Bereich benannt und im Plan gesetzt (gleiche zusammengefasst)
+  const c=new Map();String(inf.names||'').split(/,\s*/).filter(Boolean).forEach(n=>c.set(n,(c.get(n)||0)));
+  (Z.plants||[]).forEach(p=>{if(withZone(i,()=>plantZone(p))!==k)return;const n=p.name&&!['Baum','Pflanze'].includes(p.name)?p.name:(p.kind==='🌳'?'Baum (Art offen)':'');if(n)c.set(n,(c.get(n)||0)+1)});
+  return [...c].map(([n,x])=>x>1?x+'× '+n:n).join(', ')};
 const servesText=(s,i)=>{const o=[];S.zones.forEach((Z,zi)=>withZone(zi,()=>{const ca=geom().cellArea,c={};S.cells.forEach((k,x)=>{if(k&&ZONES[k]&&ZONES[k].watered&&S.icells[x]===i+1)c[k]=(c[k]||0)+1});Object.entries(c).forEach(([k,n])=>o.push(kName(K(zi,k))+' '+m2(Math.round(n*ca))))}));
   if(o.length)return 'Im Plan: '+o.join(', ');const z=watered().filter(k=>zoneSys(k).idx===i);return z.length?z.map(kName).join(', '):'Noch keinem Bereich zugeordnet'};
 function zoneBlock(i){
@@ -1631,7 +1640,7 @@ function zoneBlock(i){
   return withZone(i,()=>{
     const a=areaOf(),ks=Object.keys(a).filter(k=>ZONES[k].watered),drawn=S.cells.some(Boolean),inside=Z.kind==='in',R0=!multi()&&!recheck&&!DEMO?todayResult():null;
     const line=inside?'Im Haus · ohne Regen und Wetter':SOIL[S.garden.soil].n[0].toUpperCase()+SOIL[S.garden.soil].n.slice(1)+' · '+SUN[S.garden.sun]+(drawn?' · '+S.garden.w+' × '+S.garden.l+' m':'');
-    return (multi()?sec((inside?'🪴 ':'')+esc(Z.name),ks.length?ks.length+(ks.length===1?' Bereich':' Bereiche'):''):sec('Bereiche',ks.length?ks.length+'':''))
+    return `<div id="zb-${i}" style="scroll-margin-top:12px"></div>`+(multi()?sec((inside?'🪴 ':'')+esc(Z.name),ks.length?ks.length+(ks.length===1?' Bereich':' Bereiche'):''):sec('Bereiche',ks.length?ks.length+'':''))
     +'' 
     +(drawn?`<div style="margin:8px 0"><button type="button" class="mini" data-action="planZ" data-value="${i}">${miniPlan()}<b>Plan ansehen und bearbeiten</b></button></div>`:'')
     +ks.map(k=>{const key=K(i,k),s=zoneSys(key).sys,zr=R0&&R0.zr.find(z=>z.k===key),st=zr?(zr.status==='go'?'heute giessen':zr.status==='stop'?'nicht giessen':'nächstes Mal '+inDays(zr.daysNext))+' · ':'';return card({e:ZONE_EMOJI[k][0],tone:ZONE_EMOJI[k][1],title:bName(i,k),line:(st?st.replace(/ · $/,'')[0].toUpperCase()+st.replace(/ · $/,'').slice(1)+' · ':'')+(infoText(i,k)?esc(infoText(i,k))+' · ':'')+sizeText(key),act:'sheet',val:'zone:'+key,st:zr&&zr.status==='go'?'due':''})}).join('')
@@ -1647,7 +1656,7 @@ function zonesTop(){
   const quick=['Vor dem Haus','Hinter dem Haus','Neben dem Haus','Vorgarten','Terrasse','Balkon'].filter(n=>!names.includes(n)).slice(0,3);
   if(!multi())return '';// eine Zone = der Garten: keine eigene Zonenliste
   return sec('Deine Zonen',S.zones.length+'')+S.zones.map((Z,i)=>{const inside=Z.kind==='in',n=withZone(i,()=>Object.keys(areaOf()).filter(k=>ZONES[k].watered).length);
-    return card({e:inside?'🪴':'🏡',tone:inside?'peach':'sand',title:esc(Z.name),line:(n?n+(n===1?(inside?' Zimmer':' Bereich'):(inside?' Zimmer':' Bereiche')):'Noch keine Bereiche')+' · '+(inside?'im Haus':SOIL[Z.garden.soil].n+(Z.plants.length?' · '+Z.plants.length+(Z.plants.length===1?' Pflanze':' Pflanzen'):'')+' · Plan öffnen')+(needsIrr(i)?' · Bewässerung fehlt':''),act:inside?'sheet':'zonePlan',val:inside?'zoneEdit:'+i:i,st:needsIrr(i)?'due':''})}).join('')
+    return card({e:inside?'🪴':'🏡',tone:inside?'peach':'sand',title:esc(Z.name),line:(n?n+(n===1?(inside?' Zimmer':' Bereich'):(inside?' Zimmer':' Bereiche')):'Noch keine Bereiche')+' · '+(inside?'im Haus':SOIL[Z.garden.soil].n+(Z.plants.length?' · '+Z.plants.length+(Z.plants.length===1?' Pflanze':' Pflanzen'):''))+(needsIrr(i)?' · Bewässerung fehlt':''),act:'zoneJump',val:i,st:needsIrr(i)?'due':''})}).join('')
   +(true?'':`<div class="card" style="display:block;padding:14px 16px"><b>➕ Weitere Zone</b><p class="hint" style="margin:4px 0 10px">Ein getrennter Teil des Gartens, zum Beispiel hinter dem Haus, oder Pflanzen im Haus.</p><div class="chips">${quick.map(n=>chip(false,'zoneQuick','out|'+n,'🏡 '+n)).join('')}${hasIn?'':chip(false,'zoneQuick','in|Im Haus','🪴 Im Haus')}${chip(false,'sheet','zoneNew','✏️ Eigener Name')}</div></div>`);
 }
 // Zonen oben: die drei Phasen nach dem Einrichten (Normalbetrieb, Hitzetage, Gartenumbau)
@@ -1693,9 +1702,9 @@ function vZones(){
   const bCard=({n,i,k,open})=>card({e:ZONE_EMOJI[k][0],tone:ZONE_EMOJI[k][1],title:esc(n),line:(open?open+' · ':'')+(esc(n)===ZONES[k].n||k.startsWith('lawn')?'':ZONES[k].n.replace(' (Lavendel …)','')+' · ')+m2(withZone(i,()=>areaK(K(i,k))))+' · ganzer Bereich',act:'sheet',val:'zone:'+K(i,k)});
   const plCard=({p,i,j})=>card({e:p.kind,tone:'mint',title:esc(p.name),line:(p.kind==='🌳'&&!ptrees().includes(p.name)?'Baumart noch offen · ':'')+withZone(i,()=>{const z=plantZone(p);return ZONES[z]?bName(i,z):'Kein Bereich'})+(p.d?' · Krone '+fmtN(p.d)+' m':'')+(p.r!=null?' · im Plan':'')+(p.isNew?' · Anwachsphase noch '+Math.max(1,Math.ceil((42-(Date.now()-new Date((p.newAt||todayStr())+'T12:00'))/864e5)/7))+' Wochen':''),act:'sheet',val:'plant:'+i+'~'+j});
   const zt=zTab;
-  return `<div class="page">${head('Zonen',sub)}${testBar()}${demoBar()}${impBar()}${ks.length?vPhase():''}
-  ${ks.length?sec('Deine Angaben'):''}
-  <div style="margin:4px 0 6px">${seg('zTab',[['b','Bereiche'],['p','Pflanzen'+(pl.length+bpl.length?' ('+(pl.length+bpl.length)+')':'')],['w','Bewässerung']],zt)}</div>
+  return `<div class="page">${head('Zonen',sub)}${testBar()}${demoBar()}${impBar()}
+  <div id="zAng" style="scroll-margin-top:12px">${ks.length?sec('Deine Angaben'):''}</div>
+  <div style="margin:4px 0 6px">${seg('zTab',[['b','Zonen'],['p','Pflanzen'+(pl.length+bpl.length?' ('+(pl.length+bpl.length)+')':'')],['w','Bewässerung']],zt)}</div>
   ${zt==='b'?zonesTop()+S.zones.map((Z,i)=>zoneBlock(i)).join(''):''}
   ${zt==='p'?(multi()?S.zones.map((Z,i)=>{const l=pl.filter(x=>x.i===i),b=bpl.filter(x=>x.i===i);return sec((Z.kind==='in'?'🪴 ':'')+esc(Z.name),l.length+b.length?l.length+b.length+'':'')+b.filter(x=>x.k.startsWith('lawn')).map(bCard).join('')+l.map(plCard).join('')+b.filter(x=>!x.k.startsWith('lawn')).map(bCard).join('')}).join(''):sec('Pflanzen',pl.length+bpl.length?pl.length+bpl.length+'':'')+bpl.filter(x=>x.k.startsWith('lawn')).map(bCard).join('')+pl.map(plCard).join('')+bpl.filter(x=>!x.k.startsWith('lawn')).map(bCard).join(''))
     +card({e:'➕',tone:'rose',title:'Pflanze hinzufügen',line:'Aus der Liste wählen und im Plan setzen',act:'sheet',val:'addPlant'})
@@ -1705,7 +1714,7 @@ function vZones(){
   ${S.hasIrr&&S.systems.length?card({e:'➕',tone:'gray',title:'Bewässerung hinzufügen',line:'Eine Bewässerung kann Bereiche in mehreren Zonen giessen',act:'sheet',val:'sysNew'}):card({e:'🪣',tone:'sun',title:S.hasIrr===false?'Du giesst von Hand':'Wie giesst du?',line:'Regner oder Tropfschlauch hinzufügen',act:'sheet',val:'sysNew'})}
   ${off?card({e:'💦',tone:'gray',title:'Gespeicherte Bewässerung',line:S.systems.length+' vorhanden, zurzeit nicht verwendet',act:'irrOn'}):''}
   ${S.hasIrr&&S.systems.some(x=>x.type!=='manual')?sec('Eimertest pro Zone',S.zones.reduce((x,Z,zi)=>x+zoneSystems(zi).filter(n=>!zMeasured(S.systems[n],zi)).length,0)+' offen').replace('>0 offen<','>Alle gemessen<')+'<p class="hint" style="margin:0 4px 8px">Sekunden pro Hahn, Fläche und Dosentest pro Zone.</p>'+S.zones.map((Z,zi)=>zoneSystems(zi).map(n=>bucketCard(n,zi)).join('')).join(''):''}
-`:''}</div>`;
+`:''}${ks.length?sec('Phasen')+vPhase():''}</div>`;
 }
 const wIcon=w=>w==null?'🌡️':w===0?'☀️':w<=2?'🌤️':w===3?'☁️':w<=48?'🌫️':w<=57?'🌦️':w<=67?'🌧️':w<=77?'🌨️':w<=82?'🌧️':w<=86?'🌨️':'⛈️';
 function curWx(){
@@ -1746,7 +1755,7 @@ const SUN={'1.15':'überwiegend sonnig','1':'gemischt','0.8':'überwiegend schat
 /* Plan zeichnen */
 const UNDO=[];
 const SYSCOL=['#1d5fa8','#c2410c','#7c3aed','#0f766e','#a16207','#be185d','#334155','#4d7c0f','#9f1239'];
-function pushUndo(){UNDO.push(JSON.stringify({c:S.cells,i:S.icells,p:S.plants,h:S.zones[S.zi].heads}));if(UNDO.length>30)UNDO.shift()}
+function pushUndo(){UNDO.push(JSON.stringify({c:S.cells,i:S.icells,p:S.plants,h:S.zones[S.zi].heads,x:S.zones[S.zi].cut||[]}));if(UNDO.length>30)UNDO.shift()}
 // Leerer Plan: den grössten Bereich (ab 40 % der Angaben) über die ganze Fläche legen, der Rest wird darüber gemalt
 let planPre='';
 function prefillPlan(){
@@ -1779,10 +1788,10 @@ function vPlan(){
   const g=geom(),i=planMode==='i',sys=activeSystems();
   const cur=S.systems[parseInt(itool)-1],spray=cur&&isSpray(cur.type);
   const tools=i?chip(ihead,'ihead','','📍 Regner setzen')+sys.map((s,n)=>chip(itool===String(n+1)&&!ihead,'itool',n+1,`<span class="sw" style="background:${SYSCOL[n%9]}"></span>${n+1} ${esc(s.name||IRR_NAMES[s.type])}`)).join('')+btn('➕ Bewässerung','sheet','sysNew','chip')+(sys.length?chip(itool==='erase','itool','erase','🧽 Radieren'):'')
-    :Object.entries(ZONES).filter(([k,z])=>!z.room).map(([k,z])=>chip(tool===k,'tool',k,k==='tree'?'🌳 Baum setzen':`<span class="sw" style="background:${z.c}"></span>${k==='none'?'Haus, Weg, Terrasse':z.n}`)).join('')+chip(tool==='plant','tool','plant','🌸 Pflanze')+chip(tool==='erase','tool','erase','🧽 Radieren');
+    :Object.entries(ZONES).filter(([k,z])=>!z.room).map(([k,z])=>chip(tool===k,'tool',k,k==='tree'?'🌳 Baum setzen':`<span class="sw" style="background:${z.c}"></span>${k==='none'?'Haus, Weg, Terrasse':z.n}`)).join('')+chip(tool==='plant','tool','plant','🌸 Pflanze')+chip(tool==='name','tool','name','🏷️ Benennen')+chip(tool==='cut','tool','cut','✂️ Zuschneiden')+chip(tool==='erase','tool','erase','🧽 Radieren');
   const hc=sys.map((s,n)=>[s,n]).filter(([s])=>isSpray(s.type)&&s.count).map(([s,n])=>esc(s.name||IRR_NAMES[s.type])+': '+S.zones.reduce((x,z)=>x+(z.heads||[]).filter(h=>h.s===n+1).length,0)+' von '+s.count+' gesetzt').join(' · ');
   const hint=i?(ihead?(hc?'<b>'+hc+'.</b> ':'')+`<b>1.</b> Tippe dorthin, wo ein Regner steht. <b>2.</b> Wähle Strang und Regner. <b>3.</b> Stell Reichweite und Winkel ein. Die App färbt die Fläche ein. Einen gesetzten Regner <b>ziehen</b> verschiebt ihn, kurz antippen ändert oder entfernt ihn.`:`Male die <b>ganze Fläche</b>, die diese Bewässerung nass macht, nicht nur einen Punkt.${spray?' Regner selbst setzt du mit «📍 Regner setzen».':''} Ein Feld nochmals antippen entfernt es.`)
-    :tool==='tree'?'Tippe dorthin, wo ein Baum steht. Er erscheint als runde Krone. Einen Baum <b>ziehen</b> verschiebt ihn, kurz antippen ändert Name, Baumart und Krone.':tool==='plant'?'Tippe auf das Feld, wo die Pflanze steht.':'Fahre mit dem Finger über die Felder. Ein gefärbtes Feld nochmals antippen entfernt es.';
+    :TOOLTIP[tool]?TOOLTIP[tool]:tool==='tree'?'Tippe dorthin, wo ein Baum steht. Er erscheint als runde Krone. Einen Baum <b>ziehen</b> verschiebt ihn, kurz antippen ändert Name, Baumart und Krone.':tool==='plant'?'Tippe auf das Feld, wo die Pflanze steht.':'Fahre mit dem Finger über die Felder. Ein gefärbtes Feld nochmals antippen entfernt es. Doppelt tippen auf einen Bereich: benennen, zum Beispiel die Hecke.';
   const inW=wiz&&wiz.planZone!=null,wzs=inW?zoneSystems(S.zi):[];
   const wNote=inW?`<p class="note" style="margin:0 0 8px"><b>${i?'Letzter Schritt: Bewässerung einzeichnen':'Plan: Bereiche und Pflanzen'}</b><br>${i?'Setze die Regner oder male die Fläche, die nass wird. Dann «Weiter».':'Prüfe die Flächen, setze Bäume und Pflanzen. '+(wzs.length?'Danach zeichnest du die Bewässerung ein.':'Dann «Weiter».')}</p>`:'';
   return `<div class="plan"><div class="wiz-top"><button type="button" class="back" data-action="planBack">${icon('back')}Zurück</button><span>${inW&&multi()?'Zone '+(S.zi+1)+' von '+S.zones.length+' · ':''}${multi()?esc(zName(S.zi))+' zeichnen':'Garten zeichnen'}</span><button type="button" data-action="planDone" aria-label="Schliessen">${icon('x')}</button></div>
@@ -1842,7 +1851,7 @@ function planInfo(){
   $('areas').textContent=o.length?o.join(' · '):'Noch nichts eingezeichnet.';
   if(planMode==='z'){const ps=$('pgSum');if(ps)ps.innerHTML=planSum();const d=drawnAreas();Object.keys(ZONES).forEach(k=>{const e=$('pgd_'+k);if(e)e.textContent=d[k]?'Im Plan: '+m2(d[k]):'Noch nicht im Plan'})}
 }
-let headMove=null,headDraft=null,zTab='b',painting=false,paintErase=false,ihead=false,treeD=4,CS=20;
+let lastTap=null,headMove=null,headDraft=null,zTab='b',painting=false,paintErase=false,ihead=false,treeD=4,CS=20;
 // Kreis um ein Feld: alle Felder im Radius (Meter)
 function cellsAround(r,c,m){const g=geom(),rc=m/g.cm,o=[];for(let y=Math.floor(r-rc);y<=Math.ceil(r+rc);y++)for(let x=Math.floor(c-rc);x<=Math.ceil(c+rc);x++){if(y<0||x<0||y>=GR||x>=GC)continue;const i=y*GC+x;if(inGarden(i,g)&&Math.hypot(y-r,x-c)<=rc+.35)o.push(i)}return o}
 // Baum als runde Krone: Felder werden zu «Bäume», das Darunterliegende wird gemerkt
@@ -1896,13 +1905,18 @@ function gridDown(e){
     let done=false;const go=()=>{if(done)return;done=true;setTimeout(open,60)};window.addEventListener('pointerup',go,{once:true});setTimeout(go,700);
     return;
   }
-  if(planMode==='z'&&S.cells[i]==='tree'&&treeAt(i)>=0){treeDrag(treeAt(i),i,g0);return}
+  if(planMode==='z'&&tool!=='cut'&&S.cells[i]==='tree'&&treeAt(i)>=0){treeDrag(treeAt(i),i,g0);return}
+  if(planMode==='z'&&tool==='cut'&&!inGarden(i,g0,true))return;
   // Ein Feld mit derselben Farbe nochmals antippen: dieser Strich entfernt
-  paintErase=planMode==='z'?(tool!=='erase'&&S.cells[i]===tool):(itool!=='erase'&&S.icells[i]===parseInt(itool));
+  // doppelt tippen auf einen Bereich: benennen (z. B. Hecke «Thuja»)
+  {const now=Date.now();if(planMode==='z'&&tool!=='cut'&&lastTap&&lastTap.i===i&&now-lastTap.t<450){lastTap=null;actions.undo();const k=S.cells[i];if(k&&ZONES[k]&&ZONES[k].watered&&k!=='tree')afterLift(()=>openSheet('bname',K(S.zi,k)));return}lastTap={i,t:now}}
+  if(planMode==='z'&&tool==='name'){const k=S.cells[i];if(k&&ZONES[k]&&ZONES[k].watered)afterLift(()=>openSheet('bname',K(S.zi,k)));else toast('Tippe auf einen gefärbten Bereich, zum Beispiel die Hecke.');return}
+  paintErase=planMode==='z'?(tool==='cut'?isCut(i):tool!=='erase'&&S.cells[i]===tool):(itool!=='erase'&&S.icells[i]===parseInt(itool));
   pushUndo();lawnSBefore=planMode==='z'?(drawnAreas().lawnS||0):null;painting=true;paintAt(i);
 }
 function paintAt(i){
-  if(i===null)return;const g=geom();if(!inGarden(i,g))return;
+  if(i===null)return;const g=geom();if(!inGarden(i,g,tool==='cut'&&planMode==='z'))return;
+  if(planMode==='z'&&tool==='cut'){const Z=S.zones[S.zi],c=new Set(Z.cut||[]);if(paintErase)c.delete(i);else if(!(S.cells[i]==='tree'&&treeAt(i)>=0)){c.add(i);S.cells[i]='';S.icells[i]=''}Z.cut=[...c];styleCell($('grid').children[i],i,g);planInfo();return}
   if(planMode==='z'&&S.cells[i]==='tree'&&treeAt(i)>=0)return; // Baumkronen ändert nur «Baum setzen»
   if(planMode==='z')S.cells[i]=tool==='erase'||paintErase?'':tool;
   else{if(!activeSystems().length)return;S.icells[i]=itool==='erase'||paintErase?'':parseInt(itool)}
@@ -1994,13 +2008,14 @@ const PLIB=[
  ['🥕','Gemüse',['Tomaten','Cherrytomaten','Gurken','Zucchetti','Kürbis','Salat','Kopfsalat','Eisbergsalat','Pflücksalat','Rucola','Nüsslisalat','Endivien','Spinat','Mangold','Kohl','Blumenkohl','Broccoli','Rosenkohl','Kohlrabi','Wirz','Federkohl','Rotkabis','Karotten','Randen','Radieschen','Rettich','Pastinaken','Schwarzwurzeln','Bohnen','Stangenbohnen','Erbsen','Zuckermais','Kartoffeln','Zwiebeln','Knoblauch','Lauch','Fenchel','Sellerie','Stangensellerie','Peperoni','Chili','Auberginen','Erdbeeren','Rhabarber','Spargel','Artischocken','Melonen','Topinambur']],
  ['🌱','Kräuter',['Basilikum','Petersilie','Schnittlauch','Rosmarin','Thymian','Salbei','Minze','Pfefferminze','Zitronenmelisse','Oregano','Majoran','Dill','Koriander','Liebstöckel','Estragon','Bohnenkraut','Kerbel','Borretsch','Lorbeer','Zitronenverbene','Ysop','Bärlauch','Kamille','Lavendel (Kräuter)','Schnittknoblauch','Kresse','Stevia']],
  ['🪴','Kübelpflanzen',['Oleander','Olivenbaum','Zitronenbaum','Orangenbaum','Kumquat','Hibiskus','Bougainvillea','Engelstrompete','Feigenbaum','Palme','Hanfpalme','Schmucklilie (Agapanthus)','Buchs im Topf','Enzianstrauch','Wandelröschen','Margeritenstämmchen','Fuchsienstamm','Lorbeerbaum','Granatapfel','Kamelie im Topf','Bambus im Topf','Japanischer Ahorn im Topf','Fächerpalme','Yucca','Agave','Kakteen','Sukkulenten','Erdbeeren im Topf','Tomaten im Topf']],
- ['🪴','Zimmerpflanzen',['Monstera','Ficus','Gummibaum','Birkenfeige','Geigenfeige','Efeutute','Philodendron','Bogenhanf','Zamioculcas','Grünlilie','Einblatt','Orchidee','Kalanchoe','Usambaraveilchen','Weihnachtsstern','Alpenveilchen','Drachenbaum','Yucca-Palme','Goldfruchtpalme','Kentiapalme','Aloe vera','Kakteen (Zimmer)','Sukkulenten (Zimmer)','Calathea','Anthurie','Bromelie','Farn (Zimmer)','Kräuter am Fenster']]];
+ ['🪴','Zimmerpflanzen',['Monstera','Ficus','Gummibaum','Birkenfeige','Geigenfeige','Efeutute','Philodendron','Bogenhanf','Zamioculcas','Grünlilie','Einblatt','Orchidee','Kalanchoe','Usambaraveilchen','Weihnachtsstern','Alpenveilchen','Drachenbaum','Yucca-Palme','Goldfruchtpalme','Kentiapalme','Aloe vera','Kakteen (Zimmer)','Sukkulenten (Zimmer)','Calathea','Anthurie','Bromelie','Farn (Zimmer)','Kräuter am Fenster']],
+ ['🌳','Palmen',['Hanfpalme (Trachycarpus)','Wagners Hanfpalme','Zwerg-Hanfpalme','Zwergpalme (Chamaerops)','Blaue Zwergpalme','Kanarische Dattelpalme','Echte Dattelpalme','Washingtonia-Palme','Honigpalme (Jubaea)','Geleepalme (Butia)','Sabal-Palme','Nadelpalme (Rhapidophyllum)','Mittelmeer-Fächerpalme','Bismarckpalme','Keulenlilie (Cordyline)','Palmlilie (Yucca)','Blaue Yucca (Yucca rostrata)','Palmfarn (Cycas)']]];
 // Eigene Pflanzen (S.myPlants) und ausgeblendete (S.plHide) kommen zur Liste dazu
 const plib=()=>{const own=Array.isArray(S.myPlants)?S.myPlants:[],hide=new Set(Array.isArray(S.plHide)?S.plHide:[]);return PLIB.map(([e,g,l],gi)=>[e,g,[...l.filter(n=>!hide.has(n)),...own.filter(o=>o.g===gi).map(o=>o.n)].sort((a,b)=>a.localeCompare(b,'de'))])};
 // Wasserbedarf je Pflanze: Faktor auf den Verbrauch des Bereichs (gering 0,7 · mittel 1 · hoch 1,3)
 const NEED_KW=[['hortensie',1.3],['rhododendron',1.3],['azalee',1.3],['kamelie',1.3],['heidelbeere',1.3],['cranberry',1.3],['tomate',1.3],['gurke',1.3],['zucchetti',1.3],['kürbis',1.3],['sellerie',1.3],['salat',1.2],['spinat',1.2],['rucola',1.2],['kohl',1.2],['lauch',1.2],['bohne',1.15],['erdbeere',1.2],['melone',1.3],['funkie',1.3],['farn',1.3],['dahlie',1.2],['fuchsie',1.3],['lieschen',1.3],['engelstrompete',1.4],['bambus',1.3],['birke',1.2],['erle',1.3],['weide',1.3],['pappel',1.2],['mammutbaum',1.2],['johannisbeere',1.15],['himbeere',1.15],['brombeere',1.1],['kiwi',1.2],['weinrebe',.8],['pfingstrose',1.1],['phlox',1.2],['rittersporn',1.2],['astern',1.1],['petunie',1.2],['geranie',.9],['monstera',1.1],['calathea',1.2],
  ['lavendel',.6],['rosmarin',.6],['thymian',.6],['salbei',.65],['oregano',.65],['majoran',.7],['fetthenne',.5],['sedum',.5],['yucca',.5],['agave',.4],['kakte',.35],['sukkulent',.4],['aloe',.45],['olive',.6],['ginster',.6],['sommerflieder',.7],['schmetterlingsflieder',.7],['perückenstrauch',.6],['kugeldistel',.5],['edeldistel',.5],['federgras',.6],['blauschwingel',.6],['lampenputzergras',.8],['föhre',.7],['kiefer',.7],['arve',.75],['wacholder',.6],['robinie',.7],['ginkgo',.8],['eibe',.8],['feldahorn',.8],['zürgelbaum',.7],['götterbaum',.7],['feige',.8],['bougainvillea',.8],['oleander',.9],['steinkraut',.65],['blaukissen',.65],['polsterphlox',.7],['schafgarbe',.7],['katzenminze',.7],['mohn',.7],['prachtkerze',.7],['gaura',.7],['bartblume',.7],['zierlauch',.7],['tulpe',.7],['narzisse',.7],['krokus',.7],['bogenhanf',.4],['zamioculcas',.4],['palme',.9],['mispel',.85],['zeder',.75],['douglasie',.8],['sanddorn',.6],['felsenbirne',.85],['berberitze',.8],['liguster',.9],['thuja',1.1],['lebensbaum',1.1],['kirschlorbeer',1],['buchs',.9]];
-const NEED_G=[1,1.1,1,.85,1,1.05,1.15,1,1,1.1,1.2,.75,.9,1.2,.8,1.1,1];
+const NEED_G=[1,1.1,1,.85,1,1.05,1.15,1,1,1.1,1.2,.75,.9,1.2,.8,1.1,1,.8];
 const NEED_T={low:['gering',.7],mid:['mittel',1],high:['hoch',1.3]};
 function needOf(name,o){if(o&&NEED_T[o])return NEED_T[o][1];const t=String(name||'').toLowerCase();for(const [w,f] of NEED_KW)if(t.includes(w))return f;const g=plibGroup(name);return g>=0?NEED_G[g]:1}
 const needWord=f=>f>=1.15?'hoch':f<=.8?'gering':'mittel';
@@ -2010,7 +2025,7 @@ function areaNeed(k){const here=S.plants.filter(p=>plantZone(p)===k),nm=String((
   const f=Math.max(.6,Math.min(1.4,l.reduce((x,[,v])=>x+v,0)/l.length));return {f,l}}
 const plibGroup=n=>{const t=String(n).trim().toLowerCase(),L=plib();for(let gi=0;gi<L.length;gi++)if(L[gi][2].some(x=>x.toLowerCase()===t))return gi;return -1};
 const ptrees=()=>plib().filter(g=>g[0]==='🌳').flatMap(g=>g[2]);
-const TREE_D={Linde:12,Buche:12,Ahorn:10,Kugelahorn:4,'Japanischer Ahorn':3,Birke:7,Eiche:14,Kastanie:12,Walnuss:12,Apfelbaum:5,Birnbaum:5,Kirschbaum:6,Zwetschgenbaum:5,Aprikosenbaum:4,Pfirsichbaum:4,Quitte:4,Zierkirsche:5,Magnolie:5,Felsenbirne:4,Tanne:6,Fichte:6,'Föhre':7,'Lärche':7,Eibe:4,Winterlinde:12,Rotbuche:12,Blutbuche:12,'Hainbuche (Baum)':8,Bergahorn:12,Spitzahorn:10,'Feldahorn (Baum)':7,'Fächerahorn':3,'Hängebirke':7,Stieleiche:14,Roteiche:12,Rosskastanie:12,Edelkastanie:10,Esche:12,Erle:8,Weide:8,Trauerweide:10,Pappel:10,Platane:14,Robinie:10,Kugelrobinie:4,Gleditschie:8,Tulpenbaum:10,Ginkgo:7,Amberbaum:8,'Trompetenbaum':8,'Kugel-Trompetenbaum':4,'Vogelbeere (Eberesche)':5,Mehlbeere:6,Elsbeere:8,Hopfenbuche:7,Ulme:10,'Zürgelbaum':8,Blauglockenbaum:8,'Götterbaum':10,'Säulenapfel':1,Sauerkirsche:4,Pflaumenbaum:5,Mirabelle:5,Reneklode:5,Nektarine:4,Mispel:4,'Nashi-Birne':4,Maulbeerbaum:6,Kaki:4,'Haselnuss (Baum)':4,'Holunder (Baum)':4,Zierapfel:4,Sternmagnolie:3,'Zierpflaume (Blutpflaume)':5,Rotdorn:5,Weissdorn:5,Judasbaum:5,Kornelkirsche:4,'Blumen-Hartriegel':4,Goldregen:4,Schnurbaum:8,Essigbaum:4,'Seidenbaum (Albizie)':6,'Kugel-Zierkirsche':3,'Hängekirsche':4,'Lederhülsenbaum':8,Weisstanne:7,Nordmanntanne:5,Koreatanne:3,Blaufichte:5,'Serbische Fichte':3,'Föhre (Waldkiefer)':7,'Schwarzföhre':7,'Bergföhre':3,'Arve (Zirbelkiefer)':5,'Weymouthskiefer':8,Douglasie:7,'Eibe (Baum)':5,'Lebensbaum (Baum)':3,Scheinzypresse:3,Zeder:10,Mammutbaum:8,Urweltmammutbaum:6,'Wacholder (Säule)':1};
+const TREE_D={Linde:12,Buche:12,Ahorn:10,Kugelahorn:4,'Japanischer Ahorn':3,Birke:7,Eiche:14,Kastanie:12,Walnuss:12,Apfelbaum:5,Birnbaum:5,Kirschbaum:6,Zwetschgenbaum:5,Aprikosenbaum:4,Pfirsichbaum:4,Quitte:4,Zierkirsche:5,Magnolie:5,Felsenbirne:4,Tanne:6,Fichte:6,'Föhre':7,'Lärche':7,Eibe:4,Winterlinde:12,Rotbuche:12,Blutbuche:12,'Hainbuche (Baum)':8,Bergahorn:12,Spitzahorn:10,'Feldahorn (Baum)':7,'Fächerahorn':3,'Hängebirke':7,Stieleiche:14,Roteiche:12,Rosskastanie:12,Edelkastanie:10,Esche:12,Erle:8,Weide:8,Trauerweide:10,Pappel:10,Platane:14,Robinie:10,Kugelrobinie:4,Gleditschie:8,Tulpenbaum:10,Ginkgo:7,Amberbaum:8,'Trompetenbaum':8,'Kugel-Trompetenbaum':4,'Vogelbeere (Eberesche)':5,Mehlbeere:6,Elsbeere:8,Hopfenbuche:7,Ulme:10,'Zürgelbaum':8,Blauglockenbaum:8,'Götterbaum':10,'Säulenapfel':1,Sauerkirsche:4,Pflaumenbaum:5,Mirabelle:5,Reneklode:5,Nektarine:4,Mispel:4,'Nashi-Birne':4,Maulbeerbaum:6,Kaki:4,'Haselnuss (Baum)':4,'Holunder (Baum)':4,Zierapfel:4,Sternmagnolie:3,'Zierpflaume (Blutpflaume)':5,Rotdorn:5,Weissdorn:5,Judasbaum:5,Kornelkirsche:4,'Blumen-Hartriegel':4,Goldregen:4,Schnurbaum:8,Essigbaum:4,'Seidenbaum (Albizie)':6,'Kugel-Zierkirsche':3,'Hängekirsche':4,'Lederhülsenbaum':8,Weisstanne:7,Nordmanntanne:5,Koreatanne:3,Blaufichte:5,'Serbische Fichte':3,'Föhre (Waldkiefer)':7,'Schwarzföhre':7,'Bergföhre':3,'Arve (Zirbelkiefer)':5,'Weymouthskiefer':8,Douglasie:7,'Eibe (Baum)':5,'Lebensbaum (Baum)':3,Scheinzypresse:3,Zeder:10,Mammutbaum:8,Urweltmammutbaum:6,'Wacholder (Säule)':1,'Hanfpalme (Trachycarpus)':2.5,'Wagners Hanfpalme':2,'Zwerg-Hanfpalme':1.5,'Zwergpalme (Chamaerops)':2,'Blaue Zwergpalme':1.5,'Kanarische Dattelpalme':6,'Echte Dattelpalme':5,'Washingtonia-Palme':4,'Honigpalme (Jubaea)':6,'Geleepalme (Butia)':3,'Sabal-Palme':2.5,'Nadelpalme (Rhapidophyllum)':2,'Mittelmeer-Fächerpalme':2,'Bismarckpalme':5,'Keulenlilie (Cordyline)':1.5,'Palmlilie (Yucca)':1,'Blaue Yucca (Yucca rostrata)':1.5,'Palmfarn (Cycas)':1.5};
 const PH={'🌳':'z. B. Linde oder Buche','🌿':'z. B. Thuja-Hecke','🌸':'z. B. Rose','🥕':'z. B. Tomaten','🌱':'z. B. Basilikum','🪴':'z. B. Oleander'};
 const KINDS=[['🌳','Baum'],['🌿','Strauch / Hecke'],['🌸','Staude / Blume'],['🥕','Gemüse'],['🌱','Kräuter'],['🪴','Kübelpflanze']];
 let zpicks={},zrooms=null;
@@ -2087,7 +2102,12 @@ const SHEETS={
     const curN=sel.startsWith('s:')?+sel.slice(2)+1:0,cs=curN?S.systems[curN-1]:null,tp=headDraft.t||(cs?cs.type:sel.slice(2)),rv=headDraft.reach??(cs&&tp===cs.type&&cs.reach?cs.reach:REACH[tp]),ang=headDraft.ang||360;
     const list=curN?headsOf(curN):[],pos=ed?list.findIndex(y=>y.zi===S.zi&&y.j===headDraft.j):-1,auto=String.fromCharCode(65+(pos>=0?pos:list.length)%26),sm=cs?(cs.model||''):'';
     const cnt=n=>S.zones.reduce((x,z)=>x+(z.heads||[]).filter(h=>h.s===n+1).length,0);
-    return [ed?'📍 Regner '+esc(headTag(S.zi,headDraft.j))+' ändern':'📍 Neuer Regner',`<h3>1. An welchem Strang?</h3><p class="hint" style="margin-top:0">Ein Strang ist eine Leitung mit einem Ventil: Alle Regner daran laufen gleich lang. An einem Strang können verschiedene Regner hängen, zum Beispiel Versenk- und Sektorenregner.</p>
+    return [ed?'📍 Regner '+esc(headTag(S.zi,headDraft.j))+' ändern':'📍 Neuer Regner',`${fold('So setzt du Regner richtig',`<ol style="margin:0;padding-left:18px">
+      <li><b>Strang:</b> Eine Leitung mit eigenem Ventil oder eigener Station am Steuergerät. Alle Regner daran laufen gleichzeitig und gleich lang. Hast du nur einen Wasserhahn ohne Steuergerät, ist alles ein Strang.</li>
+      <li><b>Regner-Typ:</b> Versenkregner kommen aus dem Boden, Sektorenregner drehen über einen einstellbaren Winkel, Kreisregner rundum, Impulsregner tickend, Viereckregner schwenken ein Rechteck, mobile Regner stehen auf dem Rasen.</li>
+      <li><b>Reichweite:</b> Wie weit das Wasser fliegt (Wurfweite), steht am Regner, auf der Düse oder in der Anleitung. Miss sonst mit Schritten, wie weit der Rasen nass wird.</li>
+      <li><b>Sprühwinkel und Richtung:</b> Regner am Rand giessen meist 180°, in Ecken 90°. Wähle die Richtung, in die das Wasser fliegt.</li>
+      <li><b>Mehrere Regner:</b> Setze jeden Regner einzeln an seinen Platz. Ziehen verschiebt ihn, kurz antippen ändert ihn.</li></ol>`,false)}<h3>1. An welchem Strang?</h3><p class="hint" style="margin-top:0">Ein Strang ist eine Leitung mit einem Ventil: Alle Regner daran laufen gleich lang. An einem Strang können verschiedene Regner hängen, zum Beispiel Versenk- und Sektorenregner.</p>
     <div class="chips">${sp.map(([s,n])=>chip(sel==='s:'+n,'headSel','s:'+n,esc(s.name||IRR_NAMES[s.type])+' · '+cnt(n)+(s.count?'/'+s.count:'')+' Regner')).join('')}${chip(sel.startsWith('t:'),'headSel','t:'+(headDraft.t||'pop'),'➕ Neuer Strang')}</div>
     <h3>2. Welcher Regner?</h3><div class="chips">${['pop','sector','circle','impulse','square','mobile'].map(t=>chip(tp===t,'headType',t,IRR_NAMES[t])).join('')}</div>
     <div class="row" style="margin-top:10px">${field('Bezeichnung',inp('hdName',headDraft.n||'',`type="text" maxlength="20" data-hdn="1" placeholder="${auto}"`),'hdName')}${field('Modell',inp('hdModel',headDraft.model||'',`type="text" maxlength="40" data-hdm="1" placeholder="${sm?esc(sm):'z. B. MD40'}"`),'hdModel')}</div><p class="hint" style="margin-top:6px">Leer gelassen heisst er «${auto}»${sm?' mit dem Modell «'+esc(sm)+'»':''}. Gleiche Modelle unterscheidest du an Bezeichnung und Einstellung.</p>
@@ -2146,7 +2166,8 @@ const SHEETS={
     const days=RAIN_DAYS.filter(([k])=>D.days.includes(k)),sum=days.reduce((x,[k])=>x+(+D.mm[k]||0),0);
     return ['Wie viel hat es geregnet? 💧',bar+`<p class="hint" style="margin-top:0">1 mm Regen = 1 Liter pro m².</p>${days.map(([k,t])=>`<h3 style="margin:10px 0 6px">${t}</h3><div class="chips" style="flex-wrap:wrap">${RAIN_AMT.map(([v,l])=>chip(+D.mm[k]===v,'rainAmt',k+'|'+v,l+' · '+v+' mm')).join('')}</div><div class="arearow" style="margin-top:6px"><label for="rmm_${k}">Oder genau, vom Regenmesser</label>${numInp('rmm_'+k,D.mm[k]&&!RAIN_AMT.some(([v])=>v===+D.mm[k])?D.mm[k]:'','min="0" max="300" step="0.5" data-rmm="'+k+'"')}<span>mm</span></div>`).join('')}
       <div id="rainSum">${note(sum?'ok':'',sum?'Zusammen <b>'+mm(sum)+'</b>'+(f&&f.past24!=null?' · Wetterdienst '+mm((f.past24||0)+(f.past27||0)):'')+'. Die App rechnet mit deinem Wert.':'Wähle für jeden Tag eine Menge.')}</div><p class="err" id="rainErr" role="alert"></p><div class="stack">${btn('Übernehmen','rainDone','','primary')}${btn('‹ Zurück','rainNext','2','link')}</div>`]},
-  bucketAll:()=>{const all=S.zones.flatMap((Z,zi)=>zoneSystems(zi).map(n=>[n,zi]));return ['Eimertest pro Zone 🪣',`<p class="hint" style="margin-top:0">Für jede Zone und Bewässerung: Eimer-Sekunden pro Hahn und die Fläche, die gleichzeitig nass wird. Beides genügt, die App rechnet dann mit dieser Zone. Genauer ist der Dosentest.</p>${S.zones.map((Z,zi)=>{const l=zoneSystems(zi);return l.length?sec((Z.kind==='in'?'🪴 ':'🏡 ')+esc(Z.name),l.filter(n=>!zMeasured(S.systems[n],zi)).length?l.filter(n=>!zMeasured(S.systems[n],zi)).length+' offen':'gemessen')+l.map(n=>bucketCard(n,zi)).join(''):''}).join('')||'<p class="hint">Noch keine Bewässerung erfasst.</p>'}`]},
+  bucketAll:()=>{const all=S.zones.flatMap((Z,zi)=>zoneSystems(zi).map(n=>[n,zi]));return ['Eimertest pro Zone 🪣',`<p class="hint" style="margin-top:0">Für jede Zone und Bewässerung: Eimer-Sekunden pro Hahn und die Fläche, die gleichzeitig nass wird. Beides genügt, die App rechnet dann mit dieser Zone. Genauer ist der Dosentest.</p>${fold('Warum pro Zone?','<p style="margin:0">Den Eimer misst du nur einmal pro Hahn: Diese Sekunden gelten für alle Zonen am selben Hahn. Pro Zone verschieden ist nur die Fläche, auf die sich das Wasser verteilt.</p>',false)}<div class="arearow" style="margin-top:10px"><label for="zbAllIn">Eimer voll in (für alle)</label>${numInp('zbAllIn','','min="1" max="600"')}<span>Sek.</span></div><div class="stack" style="margin:8px 0 6px">${btn('Für alle Zonen übernehmen','zbAll','all','primary')}</div>${S.zones.map((Z,zi)=>{const l=zoneSystems(zi);return l.length?sec((Z.kind==='in'?'🪴 ':'🏡 ')+esc(Z.name),l.filter(n=>!zMeasured(S.systems[n],zi)).length?l.filter(n=>!zMeasured(S.systems[n],zi)).length+' offen':'gemessen')+l.map(n=>bucketCard(n,zi)).join(''):''}).join('')||'<p class="hint">Noch keine Bewässerung erfasst.</p>'}`]},
+  bname(key){const k=kk(key);if(!ZONES[k])return null;return [ZONE_EMOJI[k][0]+' '+withZone(kz(key),()=>bName(kz(key),k))+' benennen',`<p class="hint" style="margin-top:0">${k.startsWith('lawn')?'Welcher Rasen wächst hier? Danach siehst du die passenden Pflegehinweise.':'Welche Pflanzen wachsen in diesem Bereich? Mehrere mit Komma trennen.'}</p>${withZone(kz(key),()=>infoBlock(key))}<div class="stack" style="margin-top:12px">${btn('Fertig','bnameDone','','primary')}</div>`]},
   ckPlan:()=>{const d=ckDraft||(ckDraft={days:[...ckDays()],time:ckTime()});
     return ['Tagescheck ändern 🗓️',`<p class="hint" style="margin-top:0">An welchen Tagen machst du den Tagescheck? An diesen Tagen erinnert dich die App.</p>
     <div class="chips" style="flex-wrap:wrap">${[1,2,3,4,5,6,0].map(x=>chip(d.days.includes(x),'ckDay',x,WD[x])).join('')}</div>
@@ -2201,6 +2222,7 @@ const SHEETS={
     const otherSys=!secs&&S.systems.map((x,j)=>j).filter(j=>j!==i).flatMap(j=>Object.entries(S.systems[j].zb||{}).filter(([,o])=>o.bucket).map(([zj,o])=>[j,+zj,o.bucket]))[0];
     const wet=withZone(z,()=>{const ca=geom().cellArea,c=(S.icells||[]).filter(x=>x===i+1).length;return c?Math.round(c*ca):Math.round((s.zones||[]).filter(k=>kz(k)===z).reduce((x,k)=>x+areaK(k),0))});
     return ['Eimertest 🪣 · '+esc(Z.name),`<p class="hint" style="margin-top:0">Für «${esc(s.name||IRR_NAMES[s.type])}» in der Zone «${esc(Z.name)}».</p>
+    ${fold('Warum pro Zone?','<p style="margin:0">Der <b>Eimer</b> misst, wie viel Wasser aus dem Hahn kommt: Das ist für alle Zonen am selben Hahn gleich, du misst ihn nur <b>einmal</b>. Verschieden ist pro Zone nur die <b>Fläche</b>, auf die sich dieses Wasser verteilt: Viel Fläche heisst wenig Millimeter pro Stunde und längere Laufzeit. Darum fragt die App die Fläche je Zone, die Sekunden kannst du für alle übernehmen.</p>',false)}${S.zones.length>1||S.systems.filter(x=>x.type!=='manual').length>1?`<div class="stack" style="margin:8px 0">${btn('Sekunden für alle Zonen übernehmen','zbAll',i+'|'+z,'')}</div>`:''}
     <h3>1. Eimer: Sekunden pro Hahn</h3>${fold('So geht der Eimertest (2 Min.)',BUCKET)}<p class="hint">Den Eimer misst du nur einmal pro Hahn. Hängen alle Zonen am selben Hahn, kommt immer dieselbe Zeit heraus: Trag dann bei jeder Zone dieselben Sekunden ein.</p>
     <div class="row">${n('bucket','10-Liter-Eimer voll in Sek.','min="1" max="600"')}</div>
     ${secs&&!m.bucket?`<p class="hint">${btn('Gleicher Hahn wie «'+esc(S.zones[other[0]].name)+'»: '+fmtN(secs)+' Sek. übernehmen','zbCopy',i+'|'+z+'|bucket|'+secs,'link')}</p>`:otherSys&&!m.bucket?`<p class="hint">${btn('Gleicher Hahn wie «'+esc(S.systems[otherSys[0]].name||IRR_NAMES[S.systems[otherSys[0]].type])+'» in «'+esc(S.zones[otherSys[1]].name)+'»: '+fmtN(otherSys[2])+' Sek. übernehmen','zbCopy',i+'|'+z+'|bucket|'+otherSys[2],'link')}</p>`:''}
@@ -2478,6 +2500,7 @@ const actions={
   rainNext(v){if(v==='3'&&!rainDraft.days.length){$('rainErr').textContent='Bitte mindestens einen Tag wählen.';return}rainDraft.step=+v;drawSheet()},
   rainAmt(v){const [k,x]=v.split('|');rainDraft.mm[k]=+x;drawSheet()},
   rainDone(){const D=rainDraft,d={};for(const k of D.days){const v=+D.mm[k];if(!(v>0)){$('rainErr').textContent='Bitte für jeden gewählten Tag eine Menge angeben.';return}d[k]=v}const c=checkDraft();c.rain={ans:'yes',d,ok:true};rainDraft=null;afterItem();const rc=rainCalc(c.rain);toast('Regen: '+mm(rc.sum)+', wirksam '+mm(rc.eff))},
+  bnameDone(){closeSheet();if(view==='plan')drawGrid();render()},
   ckDay(x){const d=ckDraft.days;x=+x;ckDraft.days=d.includes(x)?d.filter(y=>y!==x):[...d,x];drawSheet()},
   ckQuick(v){ckDraft.days=v==='all'?[0,1,2,3,4,5,6]:v==='135'?[1,3,5]:[2,4,6];drawSheet()},
   ckPlanX(){ckDraft=null;closeSheet()},
@@ -2561,6 +2584,10 @@ const actions={
     openSheet(kind==='in'?'rooms':'zonesList',String(S.zi));
   },
   headOpen(v){const [zi,j]=v.split('|').map(Number),h=(S.zones[zi].heads||[])[j];if(!h)return;S.zi=zi;geom();closeSheet();openPlan('i');headDraft={j,r:h.r,c:h.c,sel:'s:'+(h.s-1),reach:h.reach||null,reachU:false,n:h.n||'',model:h.model||'',t:hType(h),tU:!!h.t,ang:h.ang||360,angU:!!h.ang,dir:h.dir||0};openSheet('headNew')},
+  zbAll(v){const [i,zi]=v==='all'?[0,0]:v.split('|').map(Number),s=S.systems[i]||{},e=$(v==='all'?'zbAllIn':'zb_bucket'),sec=clampN(e&&e.value,1,600)||(v==='all'?0:((s.zb||{})[zi]||{}).bucket);if(!sec){toast('Trag zuerst die Sekunden für den Eimer ein.');return}
+    let n=0;S.zones.forEach((Z,zj)=>zoneSystems(zj).forEach(m=>{const x=S.systems[m];if(x.type==='manual')return;x.zb=x.zb||{};x.zb[zj]=x.zb[zj]||{};x.zb[zj].bucket=sec;
+      if(!x.zb[zj].covered){const w=withZone(zj,()=>{const ca=geom().cellArea,c=(S.icells||[]).filter(y=>y===m+1).length;return c?Math.round(c*ca):0});if(w)x.zb[zj].covered=w}n++}));
+    save();drawSheet();render();toast(fmtN(sec)+' Sek. für '+n+(n===1?' Zone übernommen':' Zonen und Bewässerungen übernommen')+'; Flächen aus dem Plan ergänzt')},
   bucketDone(){document.querySelectorAll('[data-zb]').forEach(zbSet);closeSheet();render();if(tab==='mehr'&&view==='main')openSheet('bucketAll')},
   zbCopy(v){const [i,zi,k,x]=v.split('|'),s=S.systems[+i];if(!s)return;s.zb=s.zb||{};s.zb[zi]=s.zb[zi]||{};s.zb[zi][k]=+x;save();render();drawSheet();toast('Übernommen')},
   cropSwap(){const w=$('crW'),l=$('crL');if(!w||!l)return;const x=w.value;w.value=l.value;l.value=x;l.dataset.u='1';const er=$('cropErr');if(er){er.textContent='';delete er.dataset.ok}cropLen()},
@@ -2608,7 +2635,8 @@ const actions={
   zPh(v){zPh=v;render(true)},
   umbauZoneNew(){actions.umbauPick('zone')},
   umbauPick(v){umbau={snap:gardenSnap(),t:Date.now()};actions.umbauGo(v)},hsym(k){hsym[k]=!hsym[k];render()},
-  zTab(v){zTab=v;render(true)},
+  zTab(v){zTab=v;render();const e=$('zAng');if(e)e.scrollIntoView({block:'start'})},
+  zoneJump(i){const e=$('zb-'+i);if(e)e.scrollIntoView({block:'start',behavior:'smooth'})},
   zoneQuick(v){const [kind,n]=v.split('|');actions.zoneAdd(kind,null,n)},
   zoneDel(i,el){
     i=+i;if(S.zones.length<2||!arm(el,'Nochmals tippen: Zone mit allen Bereichen entfernen'))return;
@@ -2630,7 +2658,7 @@ const actions={
     itool=String(n+1);headDraft=null;save();closeSheet();render();
     const k=S.zones.reduce((x,z)=>x+(z.heads||[]).filter(h=>h.s===n+1).length,0);toast(s.count?k+' von '+s.count+' Regnern gesetzt':'Regner gesetzt');
   },tpl(){tplOn=!tplOn;render()},
-  undo(){const u=UNDO.pop();if(!u)return;const o=JSON.parse(u);geom();if(o.c.length!==GC*GR){UNDO.length=0;planInfo();return}S.cells=o.c;S.icells=o.i;S.plants=o.p;if(o.h)S.zones[S.zi].heads=o.h;save();drawGrid()},
+  undo(){const u=UNDO.pop();if(!u)return;const o=JSON.parse(u);geom();if(o.c.length!==GC*GR){UNDO.length=0;planInfo();return}S.cells=o.c;S.icells=o.i;S.plants=o.p;if(o.h)S.zones[S.zi].heads=o.h;if(o.x)S.zones[S.zi].cut=o.x;save();drawGrid()},
   planDone(){
     if(wiz&&wiz.planZone!=null){plantDraft=null;S.started=true;save();
       const zs=zoneSystems(S.zi);
