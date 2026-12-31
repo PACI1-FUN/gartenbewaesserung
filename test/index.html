@@ -1367,7 +1367,7 @@ function vWizard(){
     ${wiz.n>1?`<h2 class="sec">Namen der Zonen</h2>${wiz.names.slice(0,wiz.n).map((v,i)=>`<div class="arearow"><label for="wzn${i}">Zone ${i+1}</label>${inp('wzn'+i,v,`type="text" maxlength="30" data-wzname="${i}" style="flex:1"`)}</div>`).join('')}`:''}`;
     foot=btn('Weiter','wizNext','','primary',!wiz.n&&!wiz.inside);pr=1/3*.5;
   }else if(s===2){
-    h=`<h1>Wo ist dein Garten? 📍</h1><p class="hint" style="margin:-6px 4px 14px;font-size:15px">Für die Wetterprognose. Der Ort genügt, keine Adresse.</p>${locSearch()}`;
+    h=`<h1>Wo ist dein Garten? 📍</h1><p class="hint" style="margin:-6px 4px 14px;font-size:15px">Für die Wetterprognose. Der Ort genügt, keine Adresse. Orte in der Schweiz und in Liechtenstein.</p>${locSearch()}`;
     foot=btn('Weiter','wizNext','','primary',!L)+(L?'':btn('Ohne Ort weiter','wizNext','skip','link'));pr=1/3;
   }else{
     const Z=S.zones[S.zi],inside=Z.kind==='in',where=inside?'im Haus':multi()?'in der Zone «'+esc(Z.name)+'»':'in deinem Garten';
@@ -2260,13 +2260,14 @@ async function searchPlace(){
   locMsg='Suche …';locList=null;refresh();let list=null;
   const ctrl=new AbortController(),to=setTimeout(()=>ctrl.abort(),8000);
   try{
-    const r=await fetch('https://geocoding-api.open-meteo.com/v1/search?name='+encodeURIComponent(q)+'&count=6&language=de&countryCode=CH',{signal:ctrl.signal});
-    if(!r.ok)throw 0;const j=await r.json();
-    list=(j.results||[]).map(x=>({name:x.name+(x.admin1&&x.admin1!==x.name?', '+x.admin1:'')+(x.country_code?' ('+x.country_code+')':''),lat:Math.round(x.latitude*1000)/1000,lon:Math.round(x.longitude*1000)/1000}));
+    // nur Schweiz und Liechtenstein
+    const get=cc=>fetch('https://geocoding-api.open-meteo.com/v1/search?name='+encodeURIComponent(q)+'&count=6&language=de&countryCode='+cc,{signal:ctrl.signal}).then(r=>{if(!r.ok)throw 0;return r.json()});
+    const [a,b]=await Promise.all([get('CH'),get('LI').catch(()=>({}))]);
+    list=[...(a.results||[]),...(b.results||[])].sort((x,y)=>(y.population||0)-(x.population||0)).slice(0,8).map(x=>({name:x.name+(x.admin1&&x.admin1!==x.name?', '+x.admin1:'')+(x.country_code?' ('+x.country_code+')':''),lat:Math.round(x.latitude*1000)/1000,lon:Math.round(x.longitude*1000)/1000}));
   }catch(e){}finally{clearTimeout(to)}
   if(inSheet!==!!sheet||(!sheet&&view!=='wiz'))return;
   const res=list&&list.length?list:local;locList=res.length?res:null;
-  locMsg=res.length?'Welcher ist es?':list?'Kein Ort gefunden. Prüfe die Schreibweise oder nimm den nächsten grösseren Ort.':'Die Ortssuche ist gerade nicht erreichbar. Versuche es mit einem grösseren Ort, z. B. Zürich.';
+  locMsg=res.length?'Welcher ist es?':list?'Kein Ort gefunden. Die Suche kennt Orte in der Schweiz und in Liechtenstein. Prüfe die Schreibweise oder nimm den nächsten grösseren Ort.':'Die Ortssuche ist gerade nicht erreichbar. Versuche es mit einem grösseren Ort, z. B. Zürich.';
   refresh();
   // Tastatur schliessen, damit der Tipp auf einen Treffer nicht danebengeht (iPhone)
   if(res.length&&document.activeElement&&document.activeElement.blur)document.activeElement.blur();
