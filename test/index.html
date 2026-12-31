@@ -334,7 +334,54 @@ video { width: 100%; border-radius: 16px; background: #000; display: block; marg
 <nav class="tabbar" id="tabbar" aria-label="Bereiche" hidden><div></div></nav>
 <dialog class="sheet" id="sheet" aria-labelledby="sheetTitle"></dialog>
 <input type="file" id="fileIn" accept=".json,.pdf,.txt,image/*,application/pdf" aria-label="Datei wählen" hidden>
+<script src="i18n.js"></script>
 <script>
+// Übersetzung: Die App ist auf Deutsch geschrieben. In anderen Sprachen übersetzt diese Schicht jeden angezeigten Text
+// anhand von i18n.js: Absätze mit Fettschrift als Ganzes, sonst Textknoten und Attribute. Schlüssel mit {*} sind Muster.
+const I18N=(()=>{
+  const DATA=window.I18N_DATA||{},LOC={de:'de-CH',en:'en-GB',fr:'fr-CH',it:'it-CH'},ATTR=['placeholder','aria-label','title','alt'],INL=new Set(['B','STRONG','I','EM','BR','SMALL','U','SUB','SUP']);
+  let L='de',ex=null,rx=[],rev=null,cache=new Map(),miss=null,busy=false;const done=new WeakSet();
+  const rxe=s=>s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
+  function setLang(l){L=(l!=='de'&&DATA[l])?l:'de';cache=new Map();ex=null;rx=[];rev=null;document.documentElement.lang=LOC[L].slice(0,2);if(L==='de')return;
+    ex=Object.create(null);rev=Object.create(null);const d=DATA[L];for(const k in d){if(k.includes('{*}')){const parts=k.split('{*}'),lit=parts.reduce((a,b)=>b.length>a.length?b:a,'');rx.push({re:new RegExp('^'+parts.map(rxe).join('((?:(?! · )[\\s\\S])+?)')+'$'),re2:new RegExp('^'+parts.map(rxe).join('([\\s\\S]+?)')+'$'),lit,len:parts.join('').length,to:d[k]})}else{ex[k]=d[k];if(!(d[k] in rev))rev[d[k]]=k}}
+    rx.sort((a,b)=>b.len-a.len||b.lit.length-a.lit.length)}
+  const num=s=>L==='en'?s.replace(/(\d),(\d)/g,'$1.$2'):s;
+  function look(t,depth){
+    let r=ex[t];if(r!=null)return r;
+    for(const loose of [0,1])for(const p of rx){if(p.lit&&!t.includes(p.lit))continue;const g=(loose?p.re2:p.re).exec(t);if(g){const c=g.slice(1).map(x=>tr(x,depth+1));let i=0;return p.to.replace(/\{(\*|\d)\}/g,(_,k)=>k==='*'?c[i++]??'':c[+k-1]??'')}}
+    {const e=/^(\d+(?:[.,]\d+)?\s+)(\D[\s\S]*)$/.exec(t);if(e){const x=look(e[2],depth+1);if(x!=null)return e[1]+x}}
+    {const e=/^([\s\S]*?\D)(\s+[\d.,]+(?:\s*(?:m²|m|mm|l|°C|km\/h|Min\.|Std\.|%))?)$/.exec(t);if(e){const x=look(e[1],depth+1);if(x!=null)return x+e[2]}}
+    {const e=/^((?:[\p{Extended_Pictographic}\u2190-\u21FF\u2300-\u27BF\u2139]\uFE0F?\u200D?)+\s*)(\S[\s\S]*)$/u.exec(t);if(e){const x=look(e[2],depth+1);if(x!=null)return e[1]+x}}
+    {const e=/^([\s\S]*?\S)(\s*(?:[\p{Extended_Pictographic}\u2190-\u21FF\u2300-\u27BF]\uFE0F?\u200D?)+)$/u.exec(t);if(e){const x=look(e[1],depth+1);if(x!=null)return x+e[2]}}
+    // Zusammengesetzte Texte: zuerst nur, wenn jeder Teil bekannt ist, ganz aussen auch teilweise
+    if(depth<4)for(const sep of [' · ',': ',', ',' – ']){if(t.includes(sep)){const a=t.split(sep),b=a.map(x=>{const y=x.trim();return !/[A-Za-zÄÖÜäöüß]/.test(y)?x:look(y,depth+1)});if(b.every(x=>x!=null))return b.map((x,i)=>a[i].replace(a[i].trim(),x)).join(sep)}}
+    if(!depth)for(const sep of [' · ',': ',', ']){if(t.includes(sep)){const a=t.split(sep),b=a.map(x=>tr(x,1));if(b.some((x,i)=>x!==a[i]))return b.join(sep)}}
+    return null}
+  function tr(s,depth=0,quiet){
+    if(L==='de'||!s)return s;const m=/^(\s*)([\s\S]*?)(\s*)$/.exec(s),t=m[2];if(!/[A-Za-zÄÖÜäöüß]/.test(t))return s;
+    if(!depth&&cache.has(s))return cache.get(s);
+    if(!/[A-Za-zÄÖÜäöüß]/.test(t.replace(/\b(?:mm|m²|m|km\/h|cm|l|h|A\d)\b|°C/g,'')))return s;
+    let r=look(t,depth);if(r==null){if(miss&&!depth&&!quiet)miss.add(t);r=t}
+    const out=m[1]+(depth?r:num(r))+m[3];if(!depth)cache.set(s,out);return out}
+  // Deutscher Name zu einem übersetzten Pflanzen- oder Bereichsnamen (für Eingaben)
+  const de=s=>{if(L==='de'||!s)return s;const t=String(s).trim();return rev[t]||t};
+  const skip=e=>!e||e.closest('script,style,textarea,[translate="no"]');
+  const skipA=e=>!e||e.closest('script,style,[translate="no"]');
+  const rich=e=>{let tag=false;for(const c of e.childNodes){if(c.nodeType===3)continue;if(c.nodeType!==1||!INL.has(c.tagName)||c.attributes.length||[...c.childNodes].some(x=>x.nodeType!==3))return false;tag=true}return tag&&/[A-Za-zÄÖÜäöüß]/.test(e.textContent)};
+  const inDone=n=>{for(let e=n.parentElement;e;e=e.parentElement)if(done.has(e))return true;return false};
+  function text(n){if(inDone(n))return;const p=n.parentElement;if(skip(p))return;const de0=n.__de!=null&&n.data===n.__tr?n.__de:n.data;const o=tr(de0,0,p&&rich(p));n.__de=de0;n.__tr=o;if(o!==n.data)n.data=o}
+  function elem(e){
+    for(const a of ATTR){if(!e.hasAttribute(a))continue;const k='__de_'+a,v=e.getAttribute(a),d0=e[k]!=null&&v===e[k+'t']?e[k]:v,o=tr(d0);e[k]=d0;e[k+'t']=o;if(o!==v)e.setAttribute(a,o)}
+    if(e.tagName==='OPTION'&&e.parentElement&&e.parentElement.tagName==='DATALIST'){const v=e.value,d0=e.__dev!=null&&v===e.__devt?e.__dev:v,o=tr(d0,0,true);e.__dev=d0;e.__devt=o;if(o!==v)e.value=o}
+    if(!done.has(e)&&rich(e)){const h=e.innerHTML.replace(/\s+/g,' ').trim(),o=tr(h);if(o!==h){done.add(e);e.innerHTML=o}}}
+  function node(n){if(L==='de')return;if(n.nodeType===3)return text(n);if(n.nodeType!==1||skipA(n))return;
+    elem(n);n.querySelectorAll('*').forEach(e=>{if(!skipA(e))elem(e)});
+    const w=document.createTreeWalker(n,NodeFilter.SHOW_TEXT);let x;while((x=w.nextNode()))text(x)}
+  function run(root){if(L==='de'||busy)return;busy=true;try{node(root||document.body)}finally{busy=false}}
+  const mo=new MutationObserver(ms=>{if(L==='de'||busy)return;busy=true;try{for(const m of ms){if(m.type==='characterData')text(m.target);else if(m.type==='attributes')elem(m.target);else m.addedNodes.forEach(node)}}finally{busy=false}});
+  function start(){mo.observe(document.body,{childList:true,subtree:true,characterData:true,attributes:true,attributeFilter:ATTR});run()}
+  return {setLang,tr,de,run,start,get lang(){return L},loc:()=>LOC[L],collect(on){miss=on?new Set():null},get missing(){return miss?[...miss]:[]}};
+})();
 const ZONES={
   lawn:{n:'Rasen',c:'#9bd37a',kc:.8,root:15,trig:.55,watered:true},
   lawnS:{n:'Rasen – empfindliche Stelle',c:'#f4a261',kc:.9,root:10,trig:.35,watered:true},
@@ -723,7 +770,7 @@ async function fetchForecast(){
     tmax:Math.round(mx.reduce((a,b)=>a+b,0)/mx.length*10)/10,
     tmin:Math.min(...sl('temperature_2m_min')),
     wind:Math.round(Math.max(...sl('wind_speed_10m_max'))),
-    at:new Date().toLocaleTimeString('de-CH',{hour:'2-digit',minute:'2-digit'}),
+    at:new Date().toLocaleTimeString(I18N.loc(),{hour:'2-digit',minute:'2-digit'}),
     days:d.time.slice(di,di+7).map((t,n)=>({t,mx:d.temperature_2m_max[di+n],mn:d.temperature_2m_min[di+n],p:(d.precipitation_sum||[])[di+n],w:(d.weather_code||[])[di+n]}))
   };
 }
@@ -1064,11 +1111,11 @@ const DZ = (() => {
   const T = {
     de: { pick: 'Wähle deine Sprache 👋', later: 'Du kannst sie später unter «Mehr» ändern.', next: 'Weiter', lang: 'Sprache', saved: 'Bleibt auf diesem Gerät gespeichert.', rest: '', done: 'Fertig', close: 'Schliessen', claim: 'Dein Alltag. Einfach gelöst.',
       p1: 'DAYEZO steht für «Your day, easy and organized»: kleine Apps, die dir im Alltag etwas abnehmen.', p2: 'Jede App löst genau eine Aufgabe und zeigt dir, was gerade ansteht. Kennst du eine, findest du dich in allen zurecht.', web: 'Zur DAYEZO-Webseite', soon: 'Folgt bald' },
-    en: { pick: 'Choose your language 👋', later: 'You can change it later under “Mehr”.', next: 'Continue', lang: 'Language', saved: 'Saved on this device.', rest: 'For now, the rest of this app is only available in German.', done: 'Done', close: 'Close', claim: 'Your day. Easy and organized.',
+    en: { pick: 'Choose your language 👋', later: 'You can change it later under “More”.', next: 'Continue', lang: 'Language', saved: 'Saved on this device.', rest: '', done: 'Done', close: 'Close', claim: 'Your day. Easy and organized.',
       p1: 'DAYEZO stands for “Your day, easy and organized”: small apps that take everyday things off your mind.', p2: 'Each app does exactly one job and shows you what needs doing right now. Once you know one, you know your way around them all.', web: 'To the DAYEZO website', soon: 'Coming soon' },
-    fr: { pick: 'Choisis ta langue 👋', later: 'Tu peux la changer plus tard sous « Mehr ».', next: 'Continuer', lang: 'Langue', saved: 'Reste enregistré sur cet appareil.', rest: 'Pour l’instant, le reste de l’app n’est disponible qu’en allemand.', done: 'Terminé', close: 'Fermer', claim: 'Ton quotidien. Tout simplement.',
+    fr: { pick: 'Choisis ta langue 👋', later: 'Tu peux la changer plus tard sous « Mehr ».', next: 'Continuer', lang: 'Langue', saved: 'Reste enregistré sur cet appareil.', rest: '', done: 'Terminé', close: 'Fermer', claim: 'Ton quotidien. Tout simplement.',
       p1: 'DAYEZO, c’est « Your day, easy and organized » : de petites apps qui te simplifient le quotidien.', p2: 'Chaque app règle une seule chose et te montre ce qu’il y a à faire maintenant. Si tu en connais une, tu les connais toutes.', web: 'Vers le site DAYEZO', soon: 'Bientôt disponible' },
-    it: { pick: 'Scegli la tua lingua 👋', later: 'Puoi cambiarla più tardi in «Mehr».', next: 'Continua', lang: 'Lingua', saved: 'Resta salvata su questo dispositivo.', rest: 'Per ora il resto dell’app è disponibile solo in tedesco.', done: 'Fatto', close: 'Chiudi', claim: 'La tua giornata. Più semplice.',
+    it: { pick: 'Scegli la tua lingua 👋', later: 'Puoi cambiarla più tardi in «Altro».', next: 'Continua', lang: 'Lingua', saved: 'Resta salvata su questo dispositivo.', rest: '', done: 'Fatto', close: 'Chiudi', claim: 'La tua giornata. Più semplice.',
       p1: 'DAYEZO sta per «Your day, easy and organized»: piccole app che ti semplificano la giornata.', p2: 'Ogni app risolve un solo compito e ti mostra cosa c’è da fare adesso. Se ne conosci una, le conosci tutte.', web: 'Al sito DAYEZO', soon: 'Presto disponibile' },
   };
   const NAMES = {
@@ -1103,7 +1150,7 @@ const DZ = (() => {
   const store = () => { saved = lang; try { localStorage.setItem(KEY, lang); } catch { /* siehe oben */ } };
   function open(v, then) {
     if (!box) {
-      box = document.createElement('dialog');
+      box = document.createElement('dialog');box.setAttribute('translate', 'no');
       document.body.append(box);
       box.addEventListener('click', e => {
         const [act, val] = (e.target.closest('[data-dz]')?.dataset.dz || (e.target === box && view !== 'start' ? 'close' : '')).split(':');
@@ -1138,6 +1185,7 @@ const DZ = (() => {
     chip: () => `<button type="button" class="dz-chip" data-dz-open="start" lang="${lang}" aria-label="${t('lang')}: ${LANGS[lang]}">🌐 ${LANGS[lang]}</button>`,
   };
 })();
+
 document.addEventListener('click', e => { const b = e.target.closest('[data-dz-open]'); if (b) DZ.open(b.dataset.dzOpen); });
 
 /* ---------- Oberfläche ---------- */
@@ -1213,7 +1261,7 @@ const nowD=()=>DEMO?demoDate():new Date();
 const ymd=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
 const todayStr=()=>ymd(nowD());
 const dayDiff=(a,b)=>Math.round((new Date(a+'T12:00')-new Date(b+'T12:00'))/864e5);
-const longDate=d=>d.toLocaleDateString('de-CH',{weekday:'long',day:'numeric',month:'long'});
+const longDate=d=>d.toLocaleDateString(I18N.loc(),{weekday:'long',day:'numeric',month:'long'});
 const ready=()=>watered().length>0;
 function toast(msg){
   document.querySelectorAll('.toast').forEach(x=>x.remove());
@@ -1636,7 +1684,7 @@ function infoBlock(key){
   const sug=NAME_SUG[k]||[];
   // Schon eingetragene Pflanzen dieses Bereichs (Einrichtung, Plan) mit aufführen
   {const L=String(inf.names||'').split(/,\s*/).filter(Boolean);(S.plants||[]).forEach(p=>{const n=p.name&&!['Baum','Pflanze'].includes(p.name)?p.name:'';if(n&&plantZone(p)===k&&!L.includes(n))L.push(n)});const v=L.join(', ');if(v!==(inf.names||'')){const Z=S.zones[S.zi];Z.info=Z.info||{};Z.info[k]={...(Z.info[k]||{}),names:v};inf.names=v}}
-  return `<h3>${k==='shrub'?'Welche Hecke oder Sträucher?':k==='tree'?'Welche Bäume?':'Was wächst hier?'}</h3>${inp('biNames',inf.names||'',`type="text" maxlength="300" list="biList" data-binfo="${key}:names" placeholder="${sug.length?'z. B. '+sug.slice(0,2).join(', '):'Name eingeben'}"`)}<datalist id="biList">${[...new Set([...sug,...allPlants()])].map(x=>`<option value="${esc(x)}">`).join('')}</datalist>${sug.length?`<div class="chips" style="margin-top:8px">${sug.slice(0,8).map(x=>chip(String(inf.names||'').split(/,\s*/).includes(x),'binfoAdd',key+'|'+x,x)).join('')}</div>`:''}`;
+  return `<h3>${k==='shrub'?'Welche Hecke oder Sträucher?':k==='tree'?'Welche Bäume?':'Was wächst hier?'}</h3>${inp('biNames',String(inf.names||'').split(/,\s*/).filter(Boolean).map(x=>I18N.tr(x)).join(', '),`type="text" maxlength="300" list="biList" data-binfo="${key}:names" placeholder="${sug.length?'z. B. '+sug.slice(0,2).join(', '):'Name eingeben'}"`)}<datalist id="biList">${[...new Set([...sug,...allPlants()])].map(x=>`<option value="${esc(x)}">`).join('')}</datalist>${sug.length?`<div class="chips" style="margin-top:8px">${sug.slice(0,8).map(x=>chip(String(inf.names||'').split(/,\s*/).includes(x),'binfoAdd',key+'|'+x,x)).join('')}</div>`:''}`;
 }
 const infoText=(i,k)=>{const Z=S.zones[i]||{},inf=(Z.info||{})[k]||{};if(inf.type){const t=LAWN_T.find(x=>x[0]===inf.type);return t?t[1]:''}
   // Pflanzen im Bereich: beim Bereich benannt und im Plan gesetzt (gleiche zusammengefasst)
@@ -1737,7 +1785,7 @@ function vWeather(){
   if(f&&wxOk(f)){
     const r=f.f24+f.f23,v=(e,tone,t,l,x)=>card({e,tone,title:t,line:l,right:x,act:'sheet',val:'wx'});
     h=hero(f.tmin<=1?'frost':r>=8?'rain':'sun',Math.round(f.tmax)+' °C in den nächsten Tagen',r<2?'Kaum Regen in Sicht':mm(Math.round(r*10)/10)+' Regen in den nächsten 3 Tagen')
-    +(f.days&&f.days.length?sec('Die nächsten Tage')+`<div class="days">${f.days.map((d,i)=>`<div><span>${i===0?'Heute':i===1?'Morgen':new Date(d.t+'T12:00').toLocaleDateString('de-CH',{weekday:'long'})}</span><span class="e" aria-hidden="true">${wIcon(d.w)}</span><span>${Math.round(d.mx)}° <small>${Math.round(d.mn)}°</small></span><span><small>${d.p==null?'':mm(d.p)}</small></span></div>`).join('')}</div>`:'')
+    +(f.days&&f.days.length?sec('Die nächsten Tage')+`<div class="days">${f.days.map((d,i)=>`<div><span>${i===0?'Heute':i===1?'Morgen':new Date(d.t+'T12:00').toLocaleDateString(I18N.loc(),{weekday:'long'})}</span><span class="e" aria-hidden="true">${wIcon(d.w)}</span><span>${Math.round(d.mx)}° <small>${Math.round(d.mn)}°</small></span><span><small>${d.p==null?'':mm(d.p)}</small></span></div>`).join('')}</div>`:'')
     +sec('Damit rechnet die App',f.man?'Von dir angepasst':f.at?'Stand '+esc(f.at):'')
     +(f.past24!=null?v('🌧️','sky','Letzte 24 Std.','Regen',mm(f.past24))+v('📆','sky','6 Tage davor','Regen',mm(f.past27)):'')
     +v('🌦️','sky','Nächste 24 Std.','Regen',mm(f.f24))+v('🌦️','sky','In 2–3 Tagen','Regen',mm(f.f23))+v('🔭','lilac','In 4–7 Tagen','Regen, weniger sicher',mm(f.f47))
@@ -2175,7 +2223,7 @@ const SHEETS={
     const days=RAIN_DAYS.filter(([k])=>D.days.includes(k)),sum=days.reduce((x,[k])=>x+(+D.mm[k]||0),0);
     return ['Wie viel hat es geregnet? 💧',bar+`<p class="hint" style="margin-top:0">1 mm Regen = 1 Liter pro m².</p>${days.map(([k,t])=>`<h3 style="margin:10px 0 6px">${t}</h3><div class="chips" style="flex-wrap:wrap">${RAIN_AMT.map(([v,l])=>chip(+D.mm[k]===v,'rainAmt',k+'|'+v,l+' · '+v+' mm')).join('')}</div><div class="arearow" style="margin-top:6px"><label for="rmm_${k}">Oder genau, vom Regenmesser</label>${numInp('rmm_'+k,D.mm[k]&&!RAIN_AMT.some(([v])=>v===+D.mm[k])?D.mm[k]:'','min="0" max="300" step="0.5" data-rmm="'+k+'"')}<span>mm</span></div>`).join('')}
       <div id="rainSum">${note(sum?'ok':'',sum?'Zusammen <b>'+mm(sum)+'</b>'+(f&&f.past24!=null?' · Wetterdienst '+mm((f.past24||0)+(f.past27||0)):'')+'. Die App rechnet mit deinem Wert.':'Wähle für jeden Tag eine Menge.')}</div><p class="err" id="rainErr" role="alert"></p><div class="stack">${btn('Übernehmen','rainDone','','primary')}${btn('‹ Zurück','rainNext','2','link')}</div>`]},
-  bucketAll:()=>{const all=S.zones.flatMap((Z,zi)=>zoneSystems(zi).map(n=>[n,zi]));return ['Eimertest pro Zone 🪣',`<p class="hint" style="margin-top:0">Für jede Zone und Bewässerung: Eimer-Sekunden pro Hahn und die Fläche, die gleichzeitig nass wird. Beides genügt, die App rechnet dann mit dieser Zone. Genauer ist der Dosentest.</p>${fold('Warum pro Zone und nicht pro Bereich?','<p style="margin:0">Den Eimertest machst du einmal pro Zone: Die Sekunden gelten für alle Bereiche dieser Zone. Pro Bereich verschieden ist nur die Fläche, auf die sich das Wasser verteilt.</p>',false)}${S.zones.map((Z,zi)=>{const l=zoneSystems(zi);return l.length?sec((Z.kind==='in'?'🪴 ':'🏡 ')+esc(Z.name),l.filter(n=>!zMeasured(S.systems[n],zi)).length?l.filter(n=>!zMeasured(S.systems[n],zi)).length+' offen':'gemessen')+(l.length>1?`<div class="arearow" style="margin-top:0"><label for="zbZ_${zi}">Eimer voll in</label>${numInp('zbZ_'+zi,((S.systems[l[0]].zb||{})[zi]||{}).bucket||'','min="1" max="600"')}<span>Sek.</span></div><div class="stack" style="margin:6px 0">${btn('Für alle Bereiche übernehmen','zbAll','zone|'+zi,'')}</div>`:'')+l.map(n=>bucketCard(n,zi)).join(''):''}).join('')||'<p class="hint">Noch keine Bewässerung erfasst.</p>'}`]},
+  bucketAll:()=>{const all=S.zones.flatMap((Z,zi)=>zoneSystems(zi).map(n=>[n,zi]));return ['Eimertest pro Zone 🪣',`<p class="hint" style="margin-top:0">Für jede Zone und Bewässerung: Eimer-Sekunden pro Hahn und die Fläche, die gleichzeitig nass wird. Beides genügt, die App rechnet dann mit dieser Zone. Genauer ist der Dosentest.</p>${fold('Warum pro Zone und nicht pro Bereich?','<p style="margin:0">Den Eimertest machst du einmal pro Zone: Die Sekunden gelten für alle Bereiche dieser Zone. Pro Bereich verschieden ist nur die Fläche, auf die sich das Wasser verteilt.</p>',false)}${S.zones.map((Z,zi)=>{const l=zoneSystems(zi);return l.length?sec((Z.kind==='in'?'🪴 ':'🏡 ')+esc(Z.name),l.filter(n=>!zMeasured(S.systems[n],zi)).length?l.filter(n=>!zMeasured(S.systems[n],zi)).length+' offen':'gemessen')+(l.length>1?`<div class="arearow" style="margin-top:0"><label for="zbZ_${zi}">Eimer voll in</label>${numInp('zbZ_'+zi,((S.systems[l[0]].zb||{})[zi]||{}).bucket||'','min="1" max="600"')}<span>Sek.</span></div><div class="stack" style="margin:6px 0">${btn('Für alle Bereiche übernehmen','zbAll','zone|'+zi)}</div>`:'')+l.map(n=>bucketCard(n,zi)).join(''):''}).join('')||'<p class="hint">Noch keine Bewässerung erfasst.</p>'}`]},
   bname(key){const k=kk(key);if(!ZONES[k])return null;return [ZONE_EMOJI[k][0]+' '+withZone(kz(key),()=>bName(kz(key),k))+' benennen',`<p class="hint" style="margin-top:0">${k.startsWith('lawn')?'Welcher Rasen wächst hier? Danach siehst du die passenden Pflegehinweise.':'Welche Pflanzen wachsen in diesem Bereich? Mehrere mit Komma trennen.'}</p>${withZone(kz(key),()=>infoBlock(key))}<div class="stack" style="margin-top:12px">${btn('Fertig','bnameDone','','primary')}</div>`]},
   ckPlan:()=>{const d=ckDraft||(ckDraft={days:[...ckDays()],time:ckTime()});
     return ['Tagescheck ändern 🗓️',`<p class="hint" style="margin-top:0">An welchen Tagen machst du den Tagescheck? An diesen Tagen erinnert dich die App.</p>
@@ -2231,7 +2279,7 @@ const SHEETS={
     const otherSys=!secs&&S.systems.map((x,j)=>j).filter(j=>j!==i).flatMap(j=>Object.entries(S.systems[j].zb||{}).filter(([,o])=>o.bucket).map(([zj,o])=>[j,+zj,o.bucket]))[0];
     const wet=withZone(z,()=>{const ca=geom().cellArea,c=(S.icells||[]).filter(x=>x===i+1).length;return c?Math.round(c*ca):Math.round((s.zones||[]).filter(k=>kz(k)===z).reduce((x,k)=>x+areaK(k),0))});
     return ['Eimertest 🪣 · '+esc(Z.name),`<p class="hint" style="margin-top:0">Für «${esc(s.name||IRR_NAMES[s.type])}» in der Zone «${esc(Z.name)}».</p>
-    ${fold('Warum pro Zone und nicht pro Bereich?','<p style="margin:0">Den Eimertest machst du <b>einmal pro Zone</b>: Er misst, wie viel Wasser in dieser Zone aus dem Hahn kommt. Das gilt für <b>alle Bereiche der Zone</b> gleich, also für Rasen, Hecke und Beet. Verschieden ist nur die <b>Fläche</b>, auf die sich das Wasser verteilt: Viel Fläche heisst wenig Millimeter pro Stunde und längere Laufzeit.</p>',false)}${zoneSystems(z).length>1?`<div class="stack" style="margin:8px 0">${btn('Für alle Bereiche übernehmen','zbAll',i+'|'+z,'')}</div>`:''}
+    ${fold('Warum pro Zone und nicht pro Bereich?','<p style="margin:0">Den Eimertest machst du <b>einmal pro Zone</b>: Er misst, wie viel Wasser in dieser Zone aus dem Hahn kommt. Das gilt für <b>alle Bereiche der Zone</b> gleich, also für Rasen, Hecke und Beet. Verschieden ist nur die <b>Fläche</b>, auf die sich das Wasser verteilt: Viel Fläche heisst wenig Millimeter pro Stunde und längere Laufzeit.</p>',false)}${zoneSystems(z).length>1?`<div class="stack" style="margin:8px 0">${btn('Für alle Bereiche übernehmen','zbAll',i+'|'+z)}</div>`:''}
     <h3>1. Eimer: Sekunden pro Hahn</h3>${fold('So geht der Eimertest (2 Min.)',BUCKET)}<p class="hint">Den Eimertest machst du einmal pro Zone. Die Sekunden gelten für alle Bereiche dieser Zone: Mit «Für alle Bereiche übernehmen» trägst du sie überall in der Zone ein.</p>
     <div class="row">${n('bucket','10-Liter-Eimer voll in Sek.','min="1" max="600"')}</div>
     ${secs&&!m.bucket?`<p class="hint">${btn('Gleicher Hahn wie «'+esc(S.zones[other[0]].name)+'»: '+fmtN(secs)+' Sek. übernehmen','zbCopy',i+'|'+z+'|bucket|'+secs,'link')}</p>`:otherSys&&!m.bucket?`<p class="hint">${btn('Gleicher Hahn wie «'+esc(S.systems[otherSys[0]].name||IRR_NAMES[S.systems[otherSys[0]].type])+'» in «'+esc(S.zones[otherSys[1]].name)+'»: '+fmtN(otherSys[2])+' Sek. übernehmen','zbCopy',i+'|'+z+'|bucket|'+otherSys[2],'link')}</p>`:''}
@@ -2258,7 +2306,7 @@ const SHEETS={
   },
   plant(i){
     i=plantIdx(i);const neu=i==='new',p=neu?plantDraft:S.plants[+i];if(!p)return null;const ks=watered(),cur=String(p.z||'').includes('~')?p.z:K(S.zi,p.z);
-    return [neu?'Pflanze eintragen':esc(p.name),`<div class="row">${field('Name',inp('plName',p.name,`type="text" maxlength="40" autocomplete="off" list="plList" placeholder="${PH[p.kind]||'z. B. Rose'}"`),'plName')}${field('Art',`<select id="plKind" data-phk="1">${KINDS.map(([v,t])=>`<option value="${v}"${p.kind===v?' selected':''}>${v} ${t}</option>`).join('')}</select>`,'plKind')}</div>
+    return [neu?'Pflanze eintragen':esc(p.name),`<div class="row">${field('Name',inp('plName',I18N.tr(p.name||''),`type="text" maxlength="40" autocomplete="off" list="plList" placeholder="${PH[p.kind]||'z. B. Rose'}"`),'plName')}${field('Art',`<select id="plKind" data-phk="1">${KINDS.map(([v,t])=>`<option value="${v}"${p.kind===v?' selected':''}>${v} ${t}</option>`).join('')}</select>`,'plKind')}</div>
     <datalist id="plList">${allPlants().map(x=>`<option value="${esc(x)}">`).join('')}</datalist><div class="chips" id="plSug" style="margin-top:8px">${plSug(p.kind,p.name)}</div>
     ${p.r==null&&ks.length?`<div class="row" style="margin-top:10px">${field('Bereich',`<select id="plZone">${ks.map(k=>`<option value="${k}"${cur===k?' selected':''}>${kName(k)}</option>`).join('')}</select>`,'plZone')}</div>`:''}
     ${p.name&&!['Baum','Pflanze'].includes(p.name)?`<div class="note" style="margin-top:10px"><b>Pflege: ${esc(p.name)}</b>${(()=>{const c=careOf(p.name);return careList([['✂️','Schnitt',c.s],['💧','Giessen',c.g],['💡','Tipp',c.t]])})()}</div>`:''}
@@ -2538,7 +2586,7 @@ const actions={
   soilNow(k){soilBack=k;openSheet('soil',k)},
   task(k){
     const T=S.today;if(!T)return;
-    if(T.done[k])delete T.done[k];else T.done[k]=new Date().toLocaleTimeString('de-CH',{hour:'2-digit',minute:'2-digit'});
+    if(T.done[k])delete T.done[k];else T.done[k]=new Date().toLocaleTimeString(I18N.loc(),{hour:'2-digit',minute:'2-digit'});
     // Für den nächsten Check merken, dass heute gegossen wurde
     if(S.last&&S.last.date===T.date){const any=Object.keys(T.done).length>0;S.last.lastirr=any?'0':String(T.inp.lastirr);if(any)S.last.watered=true;else delete S.last.watered}
     save();const R=todayResult(),all=R&&R.tasks.every(t=>T.done[t.key]);render(all===true&&!!T.done[k]);
@@ -2578,7 +2626,7 @@ const actions={
   pcNp(v){const [i,j]=v.split('|'),p=(S.zones[+i]||{plants:[]}).plants[+j];if(p){p.np=true;save();refresh()}},
   pcAll(i){planIssues(+i).forEach(x=>{if(x.ok)actions[x.ok[0]](x.ok[1])});save();if(wiz&&wiz.planZone!=null){wizPlanNext();return}closeSheet();render();if(!nextStep(+i))toast('Übernommen')},
   wizPlanNext(){wizPlanNext()},
-  plSugPick(v){const n=$('plName');if(n){n.value=v;n.dispatchEvent(new Event('input',{bubbles:true}))}const sp=$('plSp');if(sp&&ptrees().includes(v))sp.value=v;document.querySelectorAll('#plSug [data-action=plSugPick]').forEach(b=>{const on=b.dataset.value===v;b.classList.toggle('on',on);b.setAttribute('aria-pressed',on)})},
+  plSugPick(v){const n=$('plName');if(n){n.value=I18N.tr(v);n.dispatchEvent(new Event('input',{bubbles:true}))}const sp=$('plSp');if(sp&&ptrees().includes(v))sp.value=v;document.querySelectorAll('#plSug [data-action=plSugPick]').forEach(b=>{const on=b.dataset.value===v;b.classList.toggle('on',on);b.setAttribute('aria-pressed',on)})},
   wizSize(){
     const w=clampN($('gw').value,2,100),l=clampN($('gl').value,2,100);if(!w||!l){$('sizeErr').textContent='Bitte Breite und Länge zwischen 2 und 100 m angeben.';return}
     for(const k of wsaKeys()){const e=$('wa_'+k),v=e&&clampN(e.value,.1,10000);if(e&&!v){$('sizeErr').textContent='Bitte bei jedem Bereich eine Fläche angeben.';return}if(v)S.areas[k]=v}
@@ -2711,7 +2759,7 @@ const actions={
   },
   plantOnPlan(){tool='plant';plantDraft=null;openPlan('z')},
   plantSave(i){
-    i=plantIdx(i);const name=$('plName').value.trim();if(!name){$('plErr').textContent='Bitte gib einen Namen ein.';return}
+    i=plantIdx(i);const name=I18N.de($('plName').value.trim());if(!name){$('plErr').textContent='Bitte gib einen Namen ein.';return}
     const base=i==='new'?plantDraft:S.plants[+i],p={...base,name,kind:$('plKind').value,isNew:$('plNew').checked};{const nv=($('plNeed')||{}).value;if(nv)p.need=nv;else delete p.need}if(p.isNew&&!p.newAt)p.newAt=todayStr();if(!p.isNew)delete p.newAt;
     let to=S.zi;if($('plZone')){const v=$('plZone').value;to=kz(v);p.z=kk(v)}else if(p.z&&String(p.z).includes('~')){to=kz(p.z);p.z=kk(p.z)}
     if(p.r==null&&!p.z){$('plErr').textContent='Lege zuerst einen Bereich an.';return}
@@ -2750,7 +2798,7 @@ document.addEventListener('change',e=>{
   if(d.hdn&&headDraft)headDraft.n=t.value.trim();if(d.hdm&&headDraft)headDraft.model=t.value.trim();
   if(d.hdr&&headDraft){headDraft.reach=num(t.value)||null;headDraft.reachU=true}
   if(d.hreach){const [j]=d.hreach.split('|'),h=S.zones[S.zi].heads[+j],v=clampN(t.value,1,30);if(h&&v){h.reach=v;headCells(h).forEach(x=>{if(!S.icells[x])S.icells[x]=h.s});save();drawGrid()}}
-  if(d.binfo){const [key,f]=d.binfo.split(':');S.zi=kz(key);geom();const Z=S.zones[S.zi],k=kk(key);Z.info[k]=Z.info[k]||{};Z.info[k][f]=t.value.trim().slice(0,300);save();refresh();if(f==='type'){const lt=LAWN_T.find(x=>x[0]===t.value);toast(lt?'Rasentyp gespeichert: '+lt[1]:'Rasentyp entfernt')}else if(t.value.trim())toast('Gespeichert: '+t.value.trim().slice(0,40))}
+  if(d.binfo){const [key,f]=d.binfo.split(':');S.zi=kz(key);geom();const Z=S.zones[S.zi],k=kk(key);Z.info[k]=Z.info[k]||{};Z.info[k][f]=f==='names'?t.value.split(/,\s*/).map(x=>I18N.de(x.trim())).filter(Boolean).join(', ').slice(0,300):t.value.trim().slice(0,300);save();refresh();if(f==='type'){const lt=LAWN_T.find(x=>x[0]===t.value);toast(lt?'Rasentyp gespeichert: '+lt[1]:'Rasentyp entfernt')}else if(t.value.trim())toast('Gespeichert: '+t.value.trim().slice(0,40))}
   if(d.treed){const [z,j]=d.treed.split('~');S.zi=+z;geom();const p=S.plants[+j],v=clampN(t.value,1,30);if(p&&v){pushUndo();stampTree(p,false);p.d=v;treeD=v;stampTree(p,true);save();if(view==='plan')drawGrid();else refresh()}}
   if(d.phk){const n=$('plName');if(n)n.placeholder=PH[t.value]||'';const sg=$('plSug');if(sg)sg.innerHTML=plSug(t.value,n?n.value.trim():'');const w=$('plSpW');if(w)w.hidden=t.value!=='🌳'}
   if(d.tsp&&t.value){const n=$('plName');if(n)n.value=t.value;const h=$('plSpH');if(h)h.textContent='Ausgewachsen hat '+t.value+' etwa '+TREE_D[t.value]+' m Krone. Ein junger Baum ist kleiner: passe die Krone unten an.'}
@@ -2797,8 +2845,9 @@ let shownDay=todayStr();
 document.addEventListener('visibilitychange',()=>{if(document.hidden||DEMO||shownDay===todayStr())return;shownDay=todayStr();recheck=false;if(view==='main'&&!sheet)render(true);loadWx()});
 S.irr=S.irr||null;normalizeState();applyTheme();
 if(!DEMO&&ready()&&!S.imp)S.started=true;
-render();if(ready())loadWx();loadImgs();
-DZ.onChange=()=>render();
+I18N.setLang(DZ.lang);render();if(ready())loadWx();loadImgs();
+I18N.setLang(DZ.lang);I18N.start();
+DZ.onChange=()=>{const l=I18N.lang;I18N.setLang(DZ.lang);if(l!==I18N.lang){render(true);if(sheet)drawSheet()}else render()};
 // In der installierten App zuerst das Startbild zeigen
 setTimeout(()=>DZ.first(!(S.started||S.done||ready()||DEMO),()=>{if(TESTV&&!DEMO&&!S.langAsked){S.langAsked=true;save()}},TESTV&&!S.langAsked),document.querySelector('.splash')?700:0);
 </script>
