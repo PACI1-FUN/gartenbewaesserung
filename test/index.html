@@ -1118,11 +1118,11 @@ const DZ = (() => {
     get lang() { return lang; },
     set onChange(f) { onChange = f; },
     // Beim allerersten Start (isNew) die Sprache wählen lassen, sonst direkt weiter. Die Sprache des Geräts ist vorgewählt.
-    first(isNew, then) {
+    first(isNew, then, force) {
       if (box?.open) return;
-      if (!isNew || saved) { then?.(); return; }
+      if (!isNew || (saved && !force)) { then?.(); return; }
       const dev = (navigator.language || '').slice(0, 2).toLowerCase();
-      lang = LANGS[dev] ? dev : 'en';
+      lang = saved && LANGS[lang] ? lang : LANGS[dev] ? dev : 'en';
       titles(); open('start', then);
     },
     chip: () => `<button type="button" class="dz-chip" data-dz-open="start" lang="${lang}" aria-label="${t('lang')}: ${LANGS[lang]}">🌐 ${LANGS[lang]}</button>`,
@@ -1298,7 +1298,7 @@ function impBar(){
   return note('warn',`<b>Aus «${esc(I.label)}» übernommen.</b> Bitte prüfe Bereiche, Masse und Bewässerung.${li.length?'<ul>'+li.map(x=>'<li>'+x+'</li>').join('')+'</ul>':''}<div>${btn('Alles geprüft','impOk','','link')}</div>`);
 }
 function vWelcome(){
-  return `<div class="welcome"><div class="art">${art('go')}</div><div class="copy"><div class="dz-markrow"><div class="mark">${MARK}DAYEZO</div>${DZ.chip()}</div><h1>Weder zu viel noch zu wenig giessen 🌱</h1><p>Jeden Morgen eine klare Ansage für jede Ecke deines Gartens. Das Wetter rechnet die App selbst ein.</p><div class="pills"><span>⏱️ Start in 2 Min.</span><span>🌦️ Wetter inklusive</span><span>💧 Wasser sparen</span></div></div>
+  return `<div class="welcome"><div class="art">${art('go')}</div><div class="copy"><div class="dz-markrow"><div class="mark">${MARK}DAYEZO</div>${helpBtn()}</div><h1>Weder zu viel noch zu wenig giessen 🌱</h1><p>Jeden Morgen eine klare Ansage für jede Ecke deines Gartens. Das Wetter rechnet die App selbst ein.</p><div class="pills"><span>⏱️ Start in 2 Min.</span><span>🌦️ Wetter inklusive</span><span>💧 Wasser sparen</span></div></div>
   <div class="foot">${btn('Meinen Garten einrichten','start','','primary')}${btn('🏡 Beispielgarten ansehen','demo')}<div style="display:flex;justify-content:center;flex-wrap:wrap">${btn('So funktioniert’s','sheet','guide','link')}${btn('Gesicherten Garten laden','sheet','import','link')}</div></div></div>`;
 }
 const QUICK=[['lawn','Rasen','Durstig im Sommer',100],['lawnS','Rasen empfindlich','Schatten, Hang, neu',10],['bed','Beet','Stauden, Blumen',15],['veg','Gemüse','Und Kräuter',10],['shrub','Hecke','Sträucher',15],['tree','Bäume','Tiefe Wurzeln',10],['dry','Trockenes','Lavendel, Rosmarin',5]];
@@ -2665,7 +2665,7 @@ if(!DEMO&&ready()&&!S.imp)S.started=true;
 render();if(ready())loadWx();loadImgs();
 DZ.onChange=()=>render();
 // In der installierten App zuerst das Startbild zeigen
-setTimeout(()=>DZ.first(!(S.started||S.done||ready()||DEMO)),document.querySelector('.splash')?700:0);
+setTimeout(()=>DZ.first(!(S.started||S.done||ready()||DEMO),()=>{if(TESTV&&!DEMO&&!S.langAsked){S.langAsked=true;save()}},TESTV&&!S.langAsked),document.querySelector('.splash')?700:0);
 </script>
 </body>
 </html>
