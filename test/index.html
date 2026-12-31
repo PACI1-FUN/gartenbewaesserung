@@ -637,6 +637,9 @@ function compute(inp){
   return {zr,alerts,tasks,sysNeed,et0,frost,soaked,rainSoon,heat,hotDays,tmax};
 }
 // Eimer- und Dosentest je Zone: Sekunden pro Hahn, Fläche und Dosentest pro Zone
+// Eimertest-Feld speichern: Eimer-Sekunden und Fläche genügen, dann rechnet die App mit der Zone
+function zbSet(t){const [i,zi,k]=t.dataset.zb.split('|'),s=S.systems[+i];if(!s)return null;const v=t.value===''?null:clampN(t.value,+t.min,+t.max);if(t.value!==''&&v===null)return false;
+  s.zb=s.zb||{};s.zb[zi]=s.zb[zi]||{};s.zb[zi][k]=v;save();const h=$('zbHint'),m=s.zb[zi];if(h)h.innerHTML=(m.bucket&&m.covered&&!m.rate?note('','✅ <b>Übernommen:</b> etwa '+fmtN(Math.round(rateZ(s,+zi)*10)/10)+' mm pro Stunde. Die Laufzeiten dieser Zone rechnen jetzt damit.'):'')+bucketHint({...s,bucket:m.bucket||null,covered:m.covered||null});return v}
 function bucketCard(n,zi){const s=S.systems[n],m=((s.zb||{})[zi])||{},f=zm(s,zi),ok=zMeasured(s,zi);
   const b=m.bucket||f.bucket,c=m.covered||f.covered,line=m.rate?'Dosentest '+fmtN(m.rate)+' mm/Std.':b&&c?fmtN(b)+' Sek. · '+m2(c)+(m.bucket&&m.covered?'':' (bisherige Angabe)')+' · etwa '+fmtN(Math.round(rateZ(s,zi)*10)/10)+' mm/Std.':f.rate?'Wasserleistung '+fmtN(f.rate)+' mm/Std. (bisherige Angabe)':b?fmtN(b)+' Sek. · Fläche fehlt':'noch offen · 2 Minuten';
   return card({e:'🪣',tone:ok?'sky':'sun',title:'Eimertest'+(multi()?' · '+esc(zName(zi)):'')+(zoneSystems(zi).length>1||S.systems.filter(x=>x.type!=='manual').length>1?' · '+esc(s.name||IRR_NAMES[s.type]):''),line,act:'sheet',val:'bucket:'+n+'|'+zi,st:ok?'':'due'})}
@@ -1208,7 +1211,8 @@ function rainCalc(r,wx){if(!r)return null;if(r.ans==='no')return {r24:0,r27:0,ef
   if(r.ans==='wx'){const a=(wx&&wx.past24)||0,b=(wx&&wx.past27)||0;return {r24:a,r27:b,eff:Math.round((a*.9+b*.55)*10)/10,sum:Math.round((a+b)*10)/10,txt:'Wetterdienst '+mm(a+b)}}
   const d=r.d||{};let r24=0,r27=0,eff=0;RAIN_DAYS.forEach(([k,,w])=>{const v=+d[k]||0;if(k==='0'||k==='1')r24+=v;else r27+=v;eff+=v*w});
   const sum=r24+r27;return {r24,r27,eff:Math.round(eff*10)/10,sum,txt:RAIN_DAYS.filter(([k])=>+d[k]).map(([k,t],i)=>(i?t.replace(/^[A-ZÄÖÜ](?=[a-zäöü])/,c=>c.toLowerCase()):t)+' '+mm(+d[k])).join(', ')||'kein Regen'}}
-let rainDraft=null;
+let rainDraft=null,ckDraft=null;
+const icsAsk=()=>S.ckIcs!==ckPlanText();
 /* Tagescheck: S.ck = Entwurf für heute, S.today = berechneter Tag, S.last = letzte Angaben (wie bisher) */
 const LASTIRR={0:'Heute',1:'Gestern',2:'Vor 2–3 Tagen',5:'Vor mehr als 3 Tagen',9:'Nie oder schon lange nicht'};
 const FINGER_E={1:'🏜️',2:'🍂',3:'🌱',4:'💧',5:'🌊'};
@@ -1500,11 +1504,17 @@ function vHeatCheck(){
   const n=HSYM.filter(([k])=>hsym[k]).length;
   return `${note('','Was siehst du an deinen Pflanzen? Tippe an, was zutrifft. Die App zeigt, was zu tun ist.')}${sec('Anzeichen',n?n+' gewählt':'')}${HSYM.map(([k,t,l])=>card({e:hsym[k]?'⚠️':'🔍',tone:hsym[k]?'sun':'gray',title:t,line:hsym[k]?l:'Antippen, wenn es zutrifft',act:'hsym',val:k,st:hsym[k]?'due':''})).join('')}`;
 }
+// Plan für den Tagescheck: an welchen Wochentagen und um welche Zeit (S.ckPlan = {days:[0–6, 0 = Sonntag], time:'07:00'})
+const WD=['So','Mo','Di','Mi','Do','Fr','Sa'],WDL=['Sonntag','Montag','Dienstag','Mittwoch','Donnerstag','Freitag','Samstag'];
+const ckDays=()=>S.ckPlan&&Array.isArray(S.ckPlan.days)&&S.ckPlan.days.length?S.ckPlan.days:[0,1,2,3,4,5,6];
+const ckTime=()=>(S.ckPlan&&S.ckPlan.time)||'07:00';
+const ckPlanText=()=>{const d=ckDays();return (d.length===7?'Jeden Tag':[1,2,3,4,5,6,0].filter(x=>d.includes(x)).map(x=>WD[x]).join(', '))+' um '+ckTime()+' Uhr'};
+function ckNext(){const d=ckDays(),t=nowD();for(let i=1;i<=7;i++){const x=new Date(t);x.setDate(t.getDate()+i);if(d.includes(x.getDay()))return i===1?'morgen':WDL[x.getDay()]}return 'morgen'}
 function vResult(R){
   const T=R.T,done=R.tasks.filter(t=>T.done[t.key]),open=R.tasks.filter(t=>!T.done[t.key]),all=R.tasks.length>0&&!open.length;
   const next=Math.min(...R.zr.map(z=>z.daysNext)),n=streak(),mood=resultMood(R);
   const taskCard=t=>card({...t,e:t.emoji,title:esc(t.title),line:T.done[t.key]?t.line.replace(' laufen lassen','')+' · erledigt um '+T.done[t.key]:t.line,act:'sheet',val:'zone:'+t.zone,st:T.done[t.key]?'done':'due',check:'task',checkVal:t.key,checkLabel:t.title+' erledigt'});
-  const top=all?`<section class="party" style="margin-top:12px">${confetti()}<div><div class="em" aria-hidden="true">🌻</div><h2>Alles gegossen!</h2><p>Dein Garten ist für heute versorgt.<br>Nächster Check: ${inDays(next)}.</p>${n>1&&!DEMO?`<div class="pills" style="justify-content:center"><span>🔥 ${n} Tage in Folge dabei</span></div>`:''}</div></section>`
+  const top=all?`<section class="party" style="margin-top:12px">${confetti()}<div><div class="em" aria-hidden="true">🌻</div><h2>Alles gegossen!</h2><p>Dein Garten ist für heute versorgt.<br>Nächster Check: ${ckNext()}${next<=1&&ckNext()!=='morgen'?' (bei Hitze schon morgen prüfen)':''}.</p>${n>1&&!DEMO?`<div class="pills" style="justify-content:center"><span>🔥 ${n} Tage in Folge dabei</span></div>`:''}</div></section>`
     :hero(mood[0],mood[1],mood[2],R.tasks.length?[done.length,R.tasks.length]:null);
   const rest=R.zr.filter(z=>z.status!=='go'||(z.mins&&!z.dom)),wk=weekPlan(R.sysNeed);
   const sub=R.heat?`<div style="margin-top:12px">${seg('hsub',[['heute','Heute'],['plan','Hitzeplan'],['check','Pflanzen-Check']],hsub)}</div>`:'';
@@ -1515,8 +1525,8 @@ function vResult(R){
   ${done.length?sec('Erledigt',done.length+' von '+R.tasks.length)+done.map(taskCard).join(''):''}
   ${refineCards()}
   ${zoneGroups(R.zr,'Deine Bereiche',z=>card({e:ZONE_EMOJI[z.base][0],tone:ZONE_EMOJI[z.base][1],title:bName(z.zi,z.base),line:(z.status==='go'?(rest.includes(z)?zoneAct(z):'Heute giessen · siehe oben'):z.status==='stop'?(R.frost?'Nicht giessen: Frostgefahr':'Nicht giessen: schon zu nass'):'Kein Wasser nötig · Check '+inDays(z.daysNext))+(sizeGuess(z.k)?' · Grösse prüfen':''),act:'sheet',val:'zone:'+z.k}))}
-  ${R.tasks.length?'':`<p class="hint" style="margin:12px 4px 0">Nächster Check: ${inDays(next)}.${n>1&&!DEMO?` 🔥 ${n} Tage in Folge dabei.`:''}</p>`}
-  <div class="stack">${btn('Tagescheck ändern','recheck')}</div>
+  ${R.tasks.length?'':`<p class="hint" style="margin:12px 4px 0">Nächster Check: ${ckNext()} um ${ckTime()} Uhr${next<=1&&ckNext()!=='morgen'?' (bei Hitze schon morgen prüfen)':''}.${n>1&&!DEMO?` 🔥 ${n} Tage in Folge dabei.`:''}</p>`}
+  <div class="stack">${btn('Tagescheck ändern','sheet','ckPlan')}</div><p class="hint" style="text-align:center;margin:6px 4px 0">${ckPlanText()} · ${btn('Heutige Angaben korrigieren','recheck','','link')}</p>
   ${wk.length?sec('Dein Wochenplan')+wk.map(w=>card({e:'📅',tone:w.v==='passt'?'leaf':'sun',title:esc(w.s.name),line:w.v[0].toUpperCase()+w.v.slice(1),act:'sheet',val:'week:'+w.i})).join(''):''}
   ${sec('Gut zu wissen')}${fold('Tipps für deine Bereiche',tipsHTML([...new Set(R.zr.map(z=>potK(z.base)?'pot':z.base))],true))}${fold('So wurde gerechnet',`${hasOut()?`<p>Heute verdunsten draussen schätzungsweise ${R.et0.toFixed(1).replace('.',',')} Liter pro m², je nach Monat, Temperatur und Sonne. Dazu kommen die Pflanzen je Bereich, der Boden (${[...new Set(R.zr.filter(z=>!z.inside).map(z=>SOIL[z.soil].n))].join(', ')}) und der Regen, von dem etwa 80 % im Boden ankommen.</p>`:''}${R.zr.some(z=>z.inside)?'<p>Im Haus zählen weder Regen noch Wetter. Die App rechnet mit wenig Verdunstung, im Winter noch weniger, und mit deiner Fingerprobe.</p>':''}<p>Das sind Richtwerte, keine Messungen. Im Zweifel gilt die Fingerprobe.</p>`)}</div>`;
 }
@@ -1706,10 +1716,10 @@ function vWeather(){
 function vMore(){
   const g=S.garden,r=(e,tone,title,line,val,act='sheet')=>card({e,tone,title,line,act,val});
   return `<div class="page">${head('Mehr','DAYEZO '+DZ.app('Garten'))}${demoBar()}
-  ${sec('Dein Garten')}${r('📍','sky','Ort',S.loc?esc(S.loc.name):'Noch nicht gewählt','place')}${r('🏘️','gray','Weitere Zone',multi()?'Garten oder im Haus':'Zum Beispiel hinter dem Haus oder im Haus','zoneNew')}${multi()?S.zones.map((Z,i)=>r(Z.kind==='in'?'🪴':'🏡',Z.kind==='in'?'peach':'sand',esc(Z.name),Z.kind==='in'?'Im Haus':SOIL[Z.garden.soil].n[0].toUpperCase()+SOIL[Z.garden.soil].n.slice(1)+' · '+SUN[Z.garden.sun]+' · '+Z.garden.w+' × '+Z.garden.l+' m','zoneEdit:'+i)).join(''):r('🪱','sand','Boden und Sonne',SOIL[S.zones[0].garden.soil].n[0].toUpperCase()+SOIL[S.zones[0].garden.soil].n.slice(1)+' · '+SUN[S.zones[0].garden.sun],'ground:0')+r('📐','gray','Masse für den Plan',`${S.zones[0].garden.w} × ${S.zones[0].garden.l} m`,'size:0')}
-  ${DEMO?'':sec('Abläufe')+r('🛠️','sand','Gartenumbau','Neue Zone, Zone fällt weg, umgestalten, neu gepflanzt','','umbau')+r('🔥','sun','Hitzeplan','Was bei Hitzetagen gilt','heatInfo')+r('🧭','leaf','Einrichtung nochmals durchgehen','Zonen, Pflanzen, Bewässerung, Plan',1,'wizAt')+(S.archive.length?r('📦','gray','Archivierte Zonen',S.archive.length+' archiviert · wiederherstellen','archive'):'')}
+  ${sec('Dein Garten')}${r('📍','sky','Ort',S.loc?esc(S.loc.name):'Noch nicht gewählt','place')}${multi()?S.zones.map((Z,i)=>r(Z.kind==='in'?'🪴':'🏡',Z.kind==='in'?'peach':'sand',esc(Z.name),Z.kind==='in'?'Im Haus':SOIL[Z.garden.soil].n[0].toUpperCase()+SOIL[Z.garden.soil].n.slice(1)+' · '+SUN[Z.garden.sun]+' · '+Z.garden.w+' × '+Z.garden.l+' m','zoneEdit:'+i)).join(''):r('🪱','sand','Boden und Sonne',SOIL[S.zones[0].garden.soil].n[0].toUpperCase()+SOIL[S.zones[0].garden.soil].n.slice(1)+' · '+SUN[S.zones[0].garden.sun],'ground:0')+r('📐','gray','Masse für den Plan',`${S.zones[0].garden.w} × ${S.zones[0].garden.l} m`,'size:0')}
+  ${DEMO?'':sec('Abläufe')+r('🏘️','sky','Weitere Zone einrichten','Was wächst · Wie giesst du · Grösse · Plan','','umbauZoneNew')+r('🛠️','sand','Gartenumbau','Neue Zone, Zone fällt weg, umgestalten, neu gepflanzt','','umbau')+r('🔥','sun','Hitzeplan','Was bei Hitzetagen gilt','heatInfo')+r('🧭','leaf','Einrichtung nochmals durchgehen','Zonen, Pflanzen, Bewässerung, Plan',1,'wizAt')+(S.archive.length?r('📦','gray','Archivierte Zonen',S.archive.length+' archiviert · wiederherstellen','archive'):'')}
   ${DEMO?'':sec('Pflanzen')+r('🌸','mint','Pflanzenliste',(()=>{const n=plib().reduce((x,g)=>x+g[2].length,0),o=(S.myPlants||[]).length,m=S.zones.reduce((x,Z)=>x+Z.plants.length,0);return n+' zur Auswahl'+(o?' · '+o+' eigene':'')+(m?' · '+m+' in deinem Garten':'')})(),'plibList')}
-  ${DEMO?'':sec('Messen')+r('📟','lilac','Feuchtemesser',S.meter?'Ja, Messwert im Tagescheck':S.meter===false?'Nein, Fingerprobe':'Noch nicht angegeben','meter')}
+  ${DEMO?'':sec('Messen')+(S.hasIrr&&S.systems.some(x=>x.type!=='manual')?r('🪣','sun','Eimertest pro Zone',(()=>{const all=S.zones.flatMap((Z,zi)=>zoneSystems(zi).map(n=>[n,zi])),open=all.filter(([n,zi])=>!zMeasured(S.systems[n],zi)).length;return all.length?(open?open+' von '+all.length+' offen':'Alle '+all.length+' gemessen'):'Noch keine Bewässerung'})(),'bucketAll'):'')+r('📟','lilac','Feuchtemesser',S.meter?'Ja, Messwert im Tagescheck':S.meter===false?'Nein, Fingerprobe':'Noch nicht angegeben','meter')}
   ${sec('App')}${r('👋','sun','Dein Name',ui.name?esc(ui.name):'Für die Begrüssung','name')}${r('🌐','lilac',DZ.t('lang'),DZ.name,'lang','dz')}${DEMO?'':r('🏡','leaf','Beispielgarten','Vier Tage zum Ausprobieren','','demo')}
   ${sec('Hilfe')}${r('📖','lilac','Hilfe','Kurze Anleitung','guide')}${r('🎬','rose','Erklärvideo','4 Minuten · zeigt noch das bisherige Design','video')}${r('🔒','mint','Datenschutz','Was gespeichert und übertragen wird','privacy')}
   ${DEMO?'':sec('Deine Angaben')+r('💾','sea','Angaben sichern','Als Datei oder Text','export')+r('📄','gray','Garten einlesen','Gesicherte Angaben oder Plan','import')+r('🗑️','rose','Neu beginnen','Alle Angaben löschen','reset')}
@@ -2119,6 +2129,15 @@ const SHEETS={
     const days=RAIN_DAYS.filter(([k])=>D.days.includes(k)),sum=days.reduce((x,[k])=>x+(+D.mm[k]||0),0);
     return ['Wie viel hat es geregnet? 💧',bar+`<p class="hint" style="margin-top:0">1 mm Regen = 1 Liter pro m².</p>${days.map(([k,t])=>`<h3 style="margin:10px 0 6px">${t}</h3><div class="chips" style="flex-wrap:wrap">${RAIN_AMT.map(([v,l])=>chip(+D.mm[k]===v,'rainAmt',k+'|'+v,l+' · '+v+' mm')).join('')}</div><div class="arearow" style="margin-top:6px"><label for="rmm_${k}">Oder genau, vom Regenmesser</label>${numInp('rmm_'+k,D.mm[k]&&!RAIN_AMT.some(([v])=>v===+D.mm[k])?D.mm[k]:'','min="0" max="300" step="0.5" data-rmm="'+k+'"')}<span>mm</span></div>`).join('')}
       <div id="rainSum">${note(sum?'ok':'',sum?'Zusammen <b>'+mm(sum)+'</b>'+(f&&f.past24!=null?' · Wetterdienst '+mm((f.past24||0)+(f.past27||0)):'')+'. Die App rechnet mit deinem Wert.':'Wähle für jeden Tag eine Menge.')}</div><p class="err" id="rainErr" role="alert"></p><div class="stack">${btn('Übernehmen','rainDone','','primary')}${btn('‹ Zurück','rainNext','2','link')}</div>`]},
+  bucketAll:()=>{const all=S.zones.flatMap((Z,zi)=>zoneSystems(zi).map(n=>[n,zi]));return ['Eimertest pro Zone 🪣',`<p class="hint" style="margin-top:0">Für jede Zone und Bewässerung: Eimer-Sekunden pro Hahn und die Fläche, die gleichzeitig nass wird. Beides genügt, die App rechnet dann mit dieser Zone. Genauer ist der Dosentest.</p>${S.zones.map((Z,zi)=>{const l=zoneSystems(zi);return l.length?sec((Z.kind==='in'?'🪴 ':'🏡 ')+esc(Z.name),l.filter(n=>!zMeasured(S.systems[n],zi)).length?l.filter(n=>!zMeasured(S.systems[n],zi)).length+' offen':'✓')+l.map(n=>bucketCard(n,zi)).join(''):''}).join('')||'<p class="hint">Noch keine Bewässerung erfasst.</p>'}`]},
+  ckPlan:()=>{const d=ckDraft||(ckDraft={days:[...ckDays()],time:ckTime()});
+    return ['Tagescheck ändern 🗓️',`<p class="hint" style="margin-top:0">An welchen Tagen machst du den Tagescheck? An diesen Tagen erinnert dich die App.</p>
+    <div class="chips" style="flex-wrap:wrap">${[1,2,3,4,5,6,0].map(x=>chip(d.days.includes(x),'ckDay',x,WD[x])).join('')}</div>
+    <div class="chips" style="flex-wrap:wrap;margin-top:4px">${chip(d.days.length===7,'ckQuick','all','Jeden Tag')}${chip(String([...d.days].sort())==='1,3,5','ckQuick','135','Mo · Mi · Fr')}${chip(String([...d.days].sort())==='2,4,6','ckQuick','246','Di · Do · Sa')}</div>
+    <div class="arearow" style="margin-top:12px"><label for="ckT">Erinnerung um</label><input id="ckT" type="time" value="${d.time}" data-ckt="1" style="width:120px"><span>Uhr</span></div>
+    <p class="hint" style="margin:8px 4px">Im Sommer bei Hitze rät die App, öfter zu prüfen. Am besten morgens, dann bleibt Zeit bis 7 Uhr zu giessen.</p>
+    <p class="err" id="ckErr" role="alert"></p><div class="stack">${btn('Speichern','ckPlanSave','','primary')}${btn('Abbrechen','ckPlanX','','link')}</div>`]},
+  ckRemind:()=>['Gespeichert ✅',`<p style="margin-top:0">Tagescheck: <b>${ckPlanText()}</b>.</p><p class="hint">Damit du erinnert wirst, trägt die App einen wiederkehrenden Termin in deinen Kalender ein (iPhone, Android, Outlook). Eine Web-App kann von sich aus keine Mitteilung zu einer festen Zeit schicken.</p><div class="stack">${btn('📅 Erinnerung in den Kalender','ckIcs','','primary')}${btn('Ohne Erinnerung','closeSheet','','link')}</div>`],
   meter:()=>['Hast du einen Feuchtemesser? 📟',`<p class="hint" style="margin-top:0">Ein Bodenfeuchte-Messgerät zeigt, wie nass die Erde ist, meist in Prozent. Die App fragt dann im Tagescheck nach dem Wert statt nach der Fingerprobe.</p>${pickRow(S.meter===true,'meterSet','1','📟','Ja, ich habe einen','Im Tagescheck den Wert eintragen')}${pickRow(S.meter===false,'meterSet','0','✋','Nein, Fingerprobe','Wie bisher')}<p class="hint" style="margin-top:8px">Ändern kannst du das unter «Mehr».</p>`],
   soil(k){
     const m=checkDraft().m[k];if(!m)return null;
@@ -2171,11 +2190,11 @@ const SHEETS={
     <h3>2. Fläche dieser Zone</h3><p class="hint">Trag die Fläche ein, die diese Bewässerung in «${esc(Z.name)}» gleichzeitig nass macht.</p>
     <div class="row">${n('covered','Fläche gleichzeitig nass (m²)','min="1" max="5000"')}</div>
     ${wet&&!m.covered?`<p class="hint">${btn('Aus dem Plan: '+m2(wet)+' übernehmen','zbCopy',i+'|'+z+'|covered|'+wet,'link')}</p>`:''}
-    <div id="zbHint">${bucketHint({...s,bucket:m.bucket||null,covered:m.covered||null})}</div>
+    <div id="zbHint">${m.bucket&&m.covered&&!m.rate?note('','✅ <b>Übernommen:</b> etwa '+fmtN(Math.round(rateZ(s,z)*10)/10)+' mm pro Stunde. Die Laufzeiten dieser Zone rechnen jetzt damit.'):''}${bucketHint({...s,bucket:m.bucket||null,covered:m.covered||null})}</div>
     <h3>3. Genauer: Dosentest (20 Min.)</h3><p class="hint">Der Dosentest wird pro Zone gemacht. Er ist genauer: Mit ihm brauchst du die Eimer-Schätzung für diese Zone nicht mehr.</p>
     ${fold('So geht der Dosentest',CANS,false)}<div class="row">${n('rate','Wasserleistung (mm pro Stunde)','min="0.5" max="60" step="0.5"')}</div>
     ${m.rate?'<p class="hint" style="margin-top:4px">✅ Dosentest eingetragen: Die App rechnet für diese Zone damit, die Eimer-Angaben zählen hier nicht mehr.</p>':''}
-    <div class="stack">${btn('Fertig','closeSheet','','primary')}</div>`];
+    <div class="stack">${btn('Fertig','bucketDone','','primary')}</div>`];
   },
   sys(i){
     i=+i;const s=S.systems[i];if(!s)return null;const man=s.type==='manual',ks=watered().filter(k=>!isIn(k)||IN_OK(s.type)),drawn=S.zones.some(z=>(z.icells||[]).some(v=>v===i+1)),hidIn=watered().some(k=>isIn(k))&&!IN_OK(s.type);
@@ -2437,6 +2456,15 @@ const actions={
   rainNext(v){if(v==='3'&&!rainDraft.days.length){$('rainErr').textContent='Bitte mindestens einen Tag wählen.';return}rainDraft.step=+v;drawSheet()},
   rainAmt(v){const [k,x]=v.split('|');rainDraft.mm[k]=+x;drawSheet()},
   rainDone(){const D=rainDraft,d={};for(const k of D.days){const v=+D.mm[k];if(!(v>0)){$('rainErr').textContent='Bitte für jeden gewählten Tag eine Menge angeben.';return}d[k]=v}const c=checkDraft();c.rain={ans:'yes',d,ok:true};rainDraft=null;afterItem();const rc=rainCalc(c.rain);toast('Regen: '+mm(rc.sum)+', wirksam '+mm(rc.eff))},
+  ckDay(x){const d=ckDraft.days;x=+x;ckDraft.days=d.includes(x)?d.filter(y=>y!==x):[...d,x];drawSheet()},
+  ckQuick(v){ckDraft.days=v==='all'?[0,1,2,3,4,5,6]:v==='135'?[1,3,5]:[2,4,6];drawSheet()},
+  ckPlanX(){ckDraft=null;closeSheet()},
+  ckPlanSave(){const t=(($('ckT')||{}).value||ckDraft.time||'07:00');if(!ckDraft.days.length){$('ckErr').textContent='Bitte mindestens einen Tag wählen.';return}
+    S.ckPlan={days:[...ckDraft.days].sort(),time:t};ckDraft=null;save();closeSheet();tab='heute';view='main';render(true);
+    if(icsAsk())openSheet('ckRemind');else toast('Gespeichert: Tagescheck '+ckPlanText()+'.')},
+  ckIcs(){const d=ckDays(),[h,m]=ckTime().split(':'),BY=['SU','MO','TU','WE','TH','FR','SA'],n=nowD(),st=new Date(n);st.setDate(n.getDate()+1);const ds=ymd(st).replace(/-/g,'')+'T'+h+m+'00';
+    const ics=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//DAYEZO//Garten//DE','BEGIN:VEVENT','UID:dayezo-garten-tagescheck@'+location.host,'DTSTAMP:'+new Date().toISOString().replace(/[-:]/g,'').slice(0,15)+'Z','DTSTART:'+ds,'DURATION:PT5M','RRULE:FREQ=WEEKLY;BYDAY='+d.map(x=>BY[x]).join(','),'SUMMARY:🌱 Tagescheck Garten','DESCRIPTION:Tagescheck in DAYEZO Garten: '+location.href.split('#')[0],'BEGIN:VALARM','ACTION:DISPLAY','DESCRIPTION:Tagescheck Garten','TRIGGER:PT0M','END:VALARM','END:VEVENT','END:VCALENDAR'].join('\r\n');
+    const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([ics],{type:'text/calendar'}));a.download='tagescheck-garten.ics';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),5000);S.ckIcs=ckPlanText();save();closeSheet();toast('Kalender-Erinnerung erstellt: Öffne die Datei, um sie in deinen Kalender zu übernehmen.')},
   meterSet(v){S.meter=v==='1';save();closeSheet();render();toast(S.meter?'Im Tagescheck trägst du jetzt den Messwert ein.':'Die App fragt weiter nach der Fingerprobe.')},
   soilSet(v){const [k,f]=v.split(':');checkDraft().m[k]={f,s:'',ok:true};afterItem()},
   sensSet(k){const v=clampN(($('sens')||{}).value,0,60);if(v===null){toast('Bitte einen Wert zwischen 0 und 60 % eintragen.');return}checkDraft().m[k]={f:'',s:v,ok:true};afterItem()},
@@ -2511,6 +2539,7 @@ const actions={
     openSheet(kind==='in'?'rooms':'zonesList',String(S.zi));
   },
   headOpen(v){const [zi,j]=v.split('|').map(Number),h=(S.zones[zi].heads||[])[j];if(!h)return;S.zi=zi;geom();closeSheet();openPlan('i');headDraft={j,r:h.r,c:h.c,sel:'s:'+(h.s-1),reach:h.reach||null,reachU:false,n:h.n||'',model:h.model||'',t:hType(h),tU:!!h.t,ang:h.ang||360,angU:!!h.ang,dir:h.dir||0};openSheet('headNew')},
+  bucketDone(){document.querySelectorAll('[data-zb]').forEach(zbSet);closeSheet();render();if(tab==='mehr'&&view==='main')openSheet('bucketAll')},
   zbCopy(v){const [i,zi,k,x]=v.split('|'),s=S.systems[+i];if(!s)return;s.zb=s.zb||{};s.zb[zi]=s.zb[zi]||{};s.zb[zi][k]=+x;save();render();drawSheet();toast('Übernommen')},
   cropSwap(){const w=$('crW'),l=$('crL');if(!w||!l)return;const x=w.value;w.value=l.value;l.value=x;l.dataset.u='1';const er=$('cropErr');if(er){er.textContent='';delete er.dataset.ok}cropLen()},
   cropAll(){cropR={x0:0,y0:0,x1:1,y1:1};cropDraw()},
@@ -2555,6 +2584,7 @@ const actions={
   hgo(v){hsub=v;tab='heute';render(true)},
   simWx(v){SIM=v;try{v?localStorage.setItem(SK+'.sim',v):localStorage.removeItem(SK+'.sim')}catch(e){}if(!v&&S.today&&S.today.sim)S.today=null;recheck=false;zPh=null;hsub='heute';save();render(true);if(v)toast('Testwetter: '+SIMWX[v].t)},
   zPh(v){zPh=v;render(true)},
+  umbauZoneNew(){actions.umbauPick('zone')},
   umbauPick(v){umbau={snap:gardenSnap(),t:Date.now()};actions.umbauGo(v)},hsym(k){hsym[k]=!hsym[k];render()},
   zTab(v){zTab=v;render(true)},
   zoneQuick(v){const [kind,n]=v.split('|');actions.zoneAdd(kind,null,n)},
@@ -2641,7 +2671,7 @@ let sizeFmt=null;
 const checkWx=f=>({f24:f.f24||0,f23:f.f23||0,f47:f.f47||0,tmax:f.tmax,tmin:f.tmin,wind:f.wind||0,at:f.at||'',man:!!f.man});
 function guessPlantZone(kind){const all=watered(),here=all.filter(k=>kz(k)===S.zi),ks=here.length?here.concat(all.filter(k=>kz(k)!==S.zi)):all,w={'🌳':['tree'],'🌿':['shrub'],'🌸':['bed','dry'],'🥕':['veg','bed'],'🌱':['veg','bed'],'🪴':['pot','bed']}[kind]||[];for(const b of w){const f=ks.find(k=>kk(k)===b);if(f)return f}return ks[0]}
 document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-action]');if(b&&!b.disabled)actions[b.dataset.action](b.dataset.value||'',b)});
-document.addEventListener('input',e=>{const d=e.target.dataset;if(d.sens){const h=$('sensH');if(h)h.textContent=sensWord(e.target.value)}if(d.rmm&&rainDraft){const v=num(e.target.value);if(v>0)rainDraft.mm[d.rmm]=v;else delete rainDraft.mm[d.rmm];document.querySelectorAll('[data-action="rainAmt"]').forEach(b=>{if(b.dataset.value.split('|')[0]!==d.rmm)return;const on=false;b.classList.toggle('on',on);b.setAttribute('aria-pressed',on)});const days=RAIN_DAYS.filter(([k])=>rainDraft.days.includes(k)),sum=days.reduce((x,[k])=>x+(+rainDraft.mm[k]||0),0),el=$('rainSum');if(el)el.innerHTML=note(sum?'ok':'',sum?'Zusammen <b>'+mm(sum)+'</b>. Die App rechnet mit deinem Wert.':'Wähle für jeden Tag eine Menge.')}if(d.plq){const q=e.target.value.trim().toLowerCase();document.querySelectorAll('[data-pn]').forEach(b=>{b.hidden=!!q&&!b.dataset.pn.includes(q)});if(q)document.querySelectorAll('.sheet details').forEach(x=>{x.open=!!x.querySelector('[data-pn]:not([hidden])')})}if(d.plt){const gi=plibGroup(e.target.value),g=$('plLibG'),h=$('plLibH');if(g&&gi>=0)g.value=gi;if(h)h.textContent=gi>=0?'Aus der Liste: '+PLIB[gi][0]+' '+PLIB[gi][1]:e.target.value.trim()?'Nicht in der Liste: Wähl die Gruppe, die App merkt sich die Pflanze.':'Tipp die ersten Buchstaben: Die App schlägt Pflanzen aus der Liste vor.'}if(d.crw)cropLen();if(d.crl){e.target.dataset.u='1';cropLen()}if(d.roomn){const [pre,i]=d.roomn.split('|'),l=pre==='w'?wiz.rooms:zrooms;if(l&&l[+i])l[+i].n=e.target.value}if(d.pick){const pk=sheet?zpicks:wiz.picks;if(d.pick==='lawnS'){lawnShift(pk,num(e.target.value)-num(pk.lawnS));const l=$('ar_lawn');if(l&&pk.lawn!=null)l.value=pk.lawn}pk[d.pick]=e.target.value;const ps=$('pickSum');if(ps)ps.textContent=pickSum(pk)}if(d.gsz){const w=num(($('gw')||{}).value),l=num(($('gl')||{}).value),a=$('gArea');if(a)a.textContent=w&&l?m2(w*l):'–';const c=$('gCmp');if(c&&w&&l)c.textContent=sizeCmp(w*l,$('waSum')?wsaTotal():Object.entries(S.areas).filter(([k])=>ZONES[k]&&!ZONES[k].room).reduce((x,[,v])=>x+v,0))}if(d.wsa){const k=d.wsa,v=num(e.target.value);if(k==='lawnS'){const l=$('wa_lawn');if(l){l.value=Math.max(1,Math.round((num(l.value)-(v-num(d.prev)))*10)/10)}}d.prev=v;const ws=$('waSum');if(ws)ws.textContent=m2(wsaTotal());const w=num(($('gw')||{}).value),l=num(($('gl')||{}).value),c=$('gCmp');if(c&&w&&l)c.textContent=sizeCmp(w*l,wsaTotal())}if(d.wzname&&wiz)wiz.names[+d.wzname]=e.target.value});
+document.addEventListener('input',e=>{const d=e.target.dataset;if(d.zb){zbSet(e.target);return}if(d.sens){const h=$('sensH');if(h)h.textContent=sensWord(e.target.value)}if(d.rmm&&rainDraft){const v=num(e.target.value);if(v>0)rainDraft.mm[d.rmm]=v;else delete rainDraft.mm[d.rmm];document.querySelectorAll('[data-action="rainAmt"]').forEach(b=>{if(b.dataset.value.split('|')[0]!==d.rmm)return;const on=false;b.classList.toggle('on',on);b.setAttribute('aria-pressed',on)});const days=RAIN_DAYS.filter(([k])=>rainDraft.days.includes(k)),sum=days.reduce((x,[k])=>x+(+rainDraft.mm[k]||0),0),el=$('rainSum');if(el)el.innerHTML=note(sum?'ok':'',sum?'Zusammen <b>'+mm(sum)+'</b>. Die App rechnet mit deinem Wert.':'Wähle für jeden Tag eine Menge.')}if(d.plq){const q=e.target.value.trim().toLowerCase();document.querySelectorAll('[data-pn]').forEach(b=>{b.hidden=!!q&&!b.dataset.pn.includes(q)});if(q)document.querySelectorAll('.sheet details').forEach(x=>{x.open=!!x.querySelector('[data-pn]:not([hidden])')})}if(d.plt){const gi=plibGroup(e.target.value),g=$('plLibG'),h=$('plLibH');if(g&&gi>=0)g.value=gi;if(h)h.textContent=gi>=0?'Aus der Liste: '+PLIB[gi][0]+' '+PLIB[gi][1]:e.target.value.trim()?'Nicht in der Liste: Wähl die Gruppe, die App merkt sich die Pflanze.':'Tipp die ersten Buchstaben: Die App schlägt Pflanzen aus der Liste vor.'}if(d.crw)cropLen();if(d.crl){e.target.dataset.u='1';cropLen()}if(d.roomn){const [pre,i]=d.roomn.split('|'),l=pre==='w'?wiz.rooms:zrooms;if(l&&l[+i])l[+i].n=e.target.value}if(d.pick){const pk=sheet?zpicks:wiz.picks;if(d.pick==='lawnS'){lawnShift(pk,num(e.target.value)-num(pk.lawnS));const l=$('ar_lawn');if(l&&pk.lawn!=null)l.value=pk.lawn}pk[d.pick]=e.target.value;const ps=$('pickSum');if(ps)ps.textContent=pickSum(pk)}if(d.gsz){const w=num(($('gw')||{}).value),l=num(($('gl')||{}).value),a=$('gArea');if(a)a.textContent=w&&l?m2(w*l):'–';const c=$('gCmp');if(c&&w&&l)c.textContent=sizeCmp(w*l,$('waSum')?wsaTotal():Object.entries(S.areas).filter(([k])=>ZONES[k]&&!ZONES[k].room).reduce((x,[,v])=>x+v,0))}if(d.wsa){const k=d.wsa,v=num(e.target.value);if(k==='lawnS'){const l=$('wa_lawn');if(l){l.value=Math.max(1,Math.round((num(l.value)-(v-num(d.prev)))*10)/10)}}d.prev=v;const ws=$('waSum');if(ws)ws.textContent=m2(wsaTotal());const w=num(($('gw')||{}).value),l=num(($('gl')||{}).value),c=$('gCmp');if(c&&w&&l)c.textContent=sizeCmp(w*l,wsaTotal())}if(d.wzname&&wiz)wiz.names[+d.wzname]=e.target.value});
 document.addEventListener('change',e=>{
   const t=e.target,d=t.dataset;
   if(d.hdn&&headDraft)headDraft.n=t.value.trim();if(d.hdm&&headDraft)headDraft.model=t.value.trim();
@@ -2666,7 +2696,7 @@ document.addEventListener('change',e=>{
   }
   if(d.crw||d.crl)cropLen();
   if(d.plq){}
-  if(d.zb){const [i,zi,k]=d.zb.split('|'),s=S.systems[+i];if(!s)return;const v=t.value===''?null:clampN(t.value,+t.min,+t.max);if(t.value!==''&&v===null){toast(`Bitte einen Wert zwischen ${t.min} und ${t.max} eintragen.`);return}s.zb=s.zb||{};s.zb[zi]=s.zb[zi]||{};s.zb[zi][k]=v;save();render();drawSheet();return}
+  if(d.zb){const v=zbSet(t);if(v===false)toast(`Bitte einen Wert zwischen ${t.min} und ${t.max} eintragen.`);return}
   if(d.sys){
     const [i,k]=d.sys.split(':'),s=S.systems[+i];if(!s)return;
     if(t.type==='number'){const v=t.value===''?null:clampN(t.value,+t.min,t.max?+t.max:1e5);if(t.value!==''&&v===null){toast(`Bitte einen Wert zwischen ${t.min} und ${t.max} eintragen.`);t.value=s[k]==null?'':s[k];return}s[k]=v;if(k==='reach'&&v){const z0=S.zi;let n=0;S.zones.forEach((Z,zi)=>{if(!(Z.heads||[]).some(h=>h.s===+i+1))return;S.zi=zi;geom();Z.heads.forEach(h=>{if(h.s!==+i+1)return;headCover(h);h.reach=v;n++;headCells(h).forEach(x=>{if(!S.icells[x])S.icells[x]=h.s})})});S.zi=z0;geom();if(n)toast('Reichweite '+fmtN(v)+' m für '+n+(n===1?' Regner':' Regner')+' übernommen')}}else s[k]=t.value;
