@@ -2660,10 +2660,13 @@ const actions={
   },tpl(){tplOn=!tplOn;render()},
   undo(){const u=UNDO.pop();if(!u)return;const o=JSON.parse(u);geom();if(o.c.length!==GC*GR){UNDO.length=0;planInfo();return}S.cells=o.c;S.icells=o.i;S.plants=o.p;if(o.h)S.zones[S.zi].heads=o.h;if(o.x)S.zones[S.zi].cut=o.x;save();drawGrid()},
   planDone(){
+    // «Weiter» übersteuert ein aktives Werkzeug (Regner setzen, Verschieben, Malen)
+    ihead=false;headMove=null;headDraft=null;painting=false;lastTap=null;
     if(wiz&&wiz.planZone!=null){plantDraft=null;S.started=true;save();
       const zs=zoneSystems(S.zi);
       if(wiz.phase==='z'&&zs.length){wiz.phase='i';planMode='i';itool=String(zs[0]+1);ihead=zs.some(n=>isSpray(S.systems[n].type));render(true);toast('Jetzt die Bewässerung einzeichnen');return}
-      if(planIssues(S.zi).length){openSheet('planCheck',String(S.zi));return}
+      let iss=[];try{iss=planIssues(S.zi)}catch(e){console.error(e)}
+      if(iss.length){openSheet('planCheck',String(S.zi));return}
       wizPlanNext();return}
     if(ready()){S.started=true}plantDraft=null;save();const back=wiz&&wiz.step===3&&wiz.fromPlan;view=back?'wiz':'main';if(!back)tab=ready()||S.started?'zonen':'heute';render(true);loadWx();if(!nextStep(S.zi)&&umbauOn())openSheet('umbauDone')},
   irrOn(){S.hasIrr=true;save();render()},
