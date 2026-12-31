@@ -1687,9 +1687,9 @@ function vZones(){
     +(pl.length?'':'<p class="hint" style="margin:8px 4px">Hier erscheinen alle Bäume, Hecken und Pflanzen, die du einträgst oder im Plan setzt.</p>'):''}
   ${zt==='w'?`${sec('Bewässerung',S.hasIrr&&S.systems.length?S.systems.length+'':'')}
   ${S.hasIrr?S.systems.map((s,i)=>card({e:SYS_EMOJI[s.type],tone:s.type==='drip'?'leaf':'sky',title:esc(s.name||IRR_NAMES[s.type])+(s.model?' · '+esc(s.model):''),line:servesText(s,i),act:'sheet',val:'sys:'+i})).join(''):''}
-  ${S.hasIrr&&S.systems.some(x=>x.type!=='manual')?sec('Eimertest pro Zone',S.zones.reduce((x,Z,zi)=>x+zoneSystems(zi).filter(n=>!zMeasured(S.systems[n],zi)).length,0)+' offen').replace('>0 offen<','><')+'<p class="hint" style="margin:0 4px 8px">Sekunden pro Hahn, Fläche und Dosentest pro Zone.</p>'+S.zones.map((Z,zi)=>zoneSystems(zi).map(n=>bucketCard(n,zi)).join('')).join(''):''}
-  ${off?card({e:'💦',tone:'gray',title:'Gespeicherte Bewässerung',line:S.systems.length+' vorhanden, zurzeit nicht verwendet',act:'irrOn'}):''}
   ${S.hasIrr&&S.systems.length?card({e:'➕',tone:'gray',title:'Bewässerung hinzufügen',line:'Eine Bewässerung kann Bereiche in mehreren Zonen giessen',act:'sheet',val:'sysNew'}):card({e:'🪣',tone:'sun',title:S.hasIrr===false?'Du giesst von Hand':'Wie giesst du?',line:'Regner oder Tropfschlauch hinzufügen',act:'sheet',val:'sysNew'})}
+  ${off?card({e:'💦',tone:'gray',title:'Gespeicherte Bewässerung',line:S.systems.length+' vorhanden, zurzeit nicht verwendet',act:'irrOn'}):''}
+  ${S.hasIrr&&S.systems.some(x=>x.type!=='manual')?sec('Eimertest pro Zone',S.zones.reduce((x,Z,zi)=>x+zoneSystems(zi).filter(n=>!zMeasured(S.systems[n],zi)).length,0)+' offen').replace('>0 offen<','>Alle gemessen<')+'<p class="hint" style="margin:0 4px 8px">Sekunden pro Hahn, Fläche und Dosentest pro Zone.</p>'+S.zones.map((Z,zi)=>zoneSystems(zi).map(n=>bucketCard(n,zi)).join('')).join(''):''}
 `:''}</div>`;
 }
 const wIcon=w=>w==null?'🌡️':w===0?'☀️':w<=2?'🌤️':w===3?'☁️':w<=48?'🌫️':w<=57?'🌦️':w<=67?'🌧️':w<=77?'🌨️':w<=82?'🌧️':w<=86?'🌨️':'⛈️';
