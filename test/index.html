@@ -1191,6 +1191,12 @@ function card({e,tone='gray',title,line,act,val='',st='',check,checkVal,checkLab
 }
 const sec=(t,pill)=>`<h2 class="sec">${t}${pill?`<span class="pill">${pill}</span>`:''}</h2>`;
 const note=(cls,html)=>`<div class="note ${cls}">${html}</div>`;
+const headHelp=()=>fold('So setzt du Regner richtig',`<ol style="margin:0;padding-left:18px">
+      <li><b>Strang:</b> Eine Leitung mit eigenem Ventil oder eigener Station am Steuergerät. Alle Regner daran laufen gleichzeitig und gleich lang. Hast du nur einen Wasserhahn ohne Steuergerät, ist alles ein Strang.</li>
+      <li><b>Regner-Typ:</b> Versenkregner kommen aus dem Boden, Sektorenregner drehen über einen einstellbaren Winkel, Kreisregner rundum, Impulsregner tickend, Viereckregner schwenken ein Rechteck, mobile Regner stehen auf dem Rasen.</li>
+      <li><b>Reichweite:</b> Wie weit das Wasser fliegt (Wurfweite), steht am Regner, auf der Düse oder in der Anleitung. Miss sonst mit Schritten, wie weit der Rasen nass wird.</li>
+      <li><b>Sprühwinkel und Richtung:</b> Regner am Rand giessen meist 180°, in Ecken 90°. Wähle die Richtung, in die das Wasser fliegt.</li>
+      <li><b>Mehrere Regner:</b> Setze jeden Regner einzeln an seinen Platz. Ziehen verschiebt ihn, kurz antippen ändert ihn.</li></ol>`,false);
 const fold=(t,html,open)=>`<details class="fold"${open?' open':''}><summary>${t}</summary><div>${html}</div></details>`;
 const info=(e,tone,b,line,link)=>`<div class="info">${tile(e,tone)}<div><b>${b}</b><div class="hint">${line}</div></div>${link||''}</div>`;
 const field=(label,inner,id)=>`<div class="field"><label for="${id}">${label}</label>${inner}</div>`;
@@ -1798,6 +1804,7 @@ function vPlan(){
   ${sys.length?`<div style="margin:6px 0">${seg('planMode',[['z','Bereiche'],['i','Bewässerung']],planMode)}</div>`:''}
   ${!i&&planPre&&S.cells.some(c=>c===planPre)?'':wNote}<div class="chips scroll" role="group" aria-label="Was zeichnest du?">${tools}</div>
   ${!i&&planPre&&S.cells.some(c=>c===planPre)?`<p class="note" style="margin:0 0 8px">${inW?`<b>${i?'Letzter Schritt: Bewässerung':'Schritt: Bereiche und Pflanzen'}</b><br>`:''}Übernommen: <b>${ZONES[planPre].n}</b> füllt die Fläche, die übrigen Bereiche liegen unten als Streifen. Male sie an die richtige Stelle, Bäume mit «🌳 Baum setzen». ${btn('Vorbelegung aufheben','planClear','pre','link')}</p>`:''}
+  ${i&&ihead?`<div style="margin:0 0 8px">${headHelp()}</div>`:''}
   <p class="hint" style="text-align:center;margin:0 0 8px">${hint} Ein Feld ist etwa ${String(g.cm).replace('.',',')} m breit.</p>
   <div class="gridbox">${planImg&&tplOn?`<img id="tplImg" src="${planImg}" alt="">`:''}<div id="grid" class="pgrid ${planImg&&tplOn?'tpl':''}"></div></div>
   <div class="plan-tools"><button type="button" class="chip" data-action="undo" id="undoBtn">↶ Rückgängig</button>${i?'':btn('📐 '+fmtN(S.garden.w)+' × '+fmtN(S.garden.l)+' m','sheet','size:'+S.zi,'chip')+btn('🗑️ Leeren','planClear','all','chip')}${planImg?chip(tplOn,'tpl','','🖼️ Vorlage')+(i?'':btn('✂️ Ausschnitt','cropAgain','','chip')):''}</div>
@@ -2102,12 +2109,7 @@ const SHEETS={
     const curN=sel.startsWith('s:')?+sel.slice(2)+1:0,cs=curN?S.systems[curN-1]:null,tp=headDraft.t||(cs?cs.type:sel.slice(2)),rv=headDraft.reach??(cs&&tp===cs.type&&cs.reach?cs.reach:REACH[tp]),ang=headDraft.ang||360;
     const list=curN?headsOf(curN):[],pos=ed?list.findIndex(y=>y.zi===S.zi&&y.j===headDraft.j):-1,auto=String.fromCharCode(65+(pos>=0?pos:list.length)%26),sm=cs?(cs.model||''):'';
     const cnt=n=>S.zones.reduce((x,z)=>x+(z.heads||[]).filter(h=>h.s===n+1).length,0);
-    return [ed?'📍 Regner '+esc(headTag(S.zi,headDraft.j))+' ändern':'📍 Neuer Regner',`${fold('So setzt du Regner richtig',`<ol style="margin:0;padding-left:18px">
-      <li><b>Strang:</b> Eine Leitung mit eigenem Ventil oder eigener Station am Steuergerät. Alle Regner daran laufen gleichzeitig und gleich lang. Hast du nur einen Wasserhahn ohne Steuergerät, ist alles ein Strang.</li>
-      <li><b>Regner-Typ:</b> Versenkregner kommen aus dem Boden, Sektorenregner drehen über einen einstellbaren Winkel, Kreisregner rundum, Impulsregner tickend, Viereckregner schwenken ein Rechteck, mobile Regner stehen auf dem Rasen.</li>
-      <li><b>Reichweite:</b> Wie weit das Wasser fliegt (Wurfweite), steht am Regner, auf der Düse oder in der Anleitung. Miss sonst mit Schritten, wie weit der Rasen nass wird.</li>
-      <li><b>Sprühwinkel und Richtung:</b> Regner am Rand giessen meist 180°, in Ecken 90°. Wähle die Richtung, in die das Wasser fliegt.</li>
-      <li><b>Mehrere Regner:</b> Setze jeden Regner einzeln an seinen Platz. Ziehen verschiebt ihn, kurz antippen ändert ihn.</li></ol>`,false)}<h3>1. An welchem Strang?</h3><p class="hint" style="margin-top:0">Ein Strang ist eine Leitung mit einem Ventil: Alle Regner daran laufen gleich lang. An einem Strang können verschiedene Regner hängen, zum Beispiel Versenk- und Sektorenregner.</p>
+    return [ed?'📍 Regner '+esc(headTag(S.zi,headDraft.j))+' ändern':'📍 Neuer Regner',`${headHelp()}<h3>1. An welchem Strang?</h3><p class="hint" style="margin-top:0">Ein Strang ist eine Leitung mit einem Ventil: Alle Regner daran laufen gleich lang. An einem Strang können verschiedene Regner hängen, zum Beispiel Versenk- und Sektorenregner.</p>
     <div class="chips">${sp.map(([s,n])=>chip(sel==='s:'+n,'headSel','s:'+n,esc(s.name||IRR_NAMES[s.type])+' · '+cnt(n)+(s.count?'/'+s.count:'')+' Regner')).join('')}${chip(sel.startsWith('t:'),'headSel','t:'+(headDraft.t||'pop'),'➕ Neuer Strang')}</div>
     <h3>2. Welcher Regner?</h3><div class="chips">${['pop','sector','circle','impulse','square','mobile'].map(t=>chip(tp===t,'headType',t,IRR_NAMES[t])).join('')}</div>
     <div class="row" style="margin-top:10px">${field('Bezeichnung',inp('hdName',headDraft.n||'',`type="text" maxlength="20" data-hdn="1" placeholder="${auto}"`),'hdName')}${field('Modell',inp('hdModel',headDraft.model||'',`type="text" maxlength="40" data-hdm="1" placeholder="${sm?esc(sm):'z. B. MD40'}"`),'hdModel')}</div><p class="hint" style="margin-top:6px">Leer gelassen heisst er «${auto}»${sm?' mit dem Modell «'+esc(sm)+'»':''}. Gleiche Modelle unterscheidest du an Bezeichnung und Einstellung.</p>
