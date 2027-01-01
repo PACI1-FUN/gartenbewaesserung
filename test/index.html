@@ -338,7 +338,7 @@ video { width: 100%; border-radius: 16px; background: #000; display: block; marg
 <nav class="tabbar" id="tabbar" aria-label="Bereiche" hidden><div></div></nav>
 <dialog class="sheet" id="sheet" aria-labelledby="sheetTitle"></dialog>
 <input type="file" id="fileIn" accept=".json,.pdf,.txt,image/*,application/pdf" aria-label="Datei wählen" hidden>
-<script src="i18n.js?v=1798692e"></script>
+<script src="i18n.js?v=1e085e94"></script>
 <script>
 // Übersetzung: Die App ist auf Deutsch geschrieben. In anderen Sprachen übersetzt diese Schicht jeden angezeigten Text
 // anhand von i18n.js: Absätze mit Fettschrift als Ganzes, sonst Textknoten und Attribute. Schlüssel mit {*} sind Muster.
@@ -2214,8 +2214,8 @@ const SHEETS={
   addPlant:()=>{const outs=S.zones.map((z,i)=>[z,i]).filter(([z])=>z.kind!=='in'),zi=S.zones[S.zi].kind==='in'&&outs.length?outs[0][1]:S.zi;
     return ['Pflanze hinzufügen 🌸',`${field('Pflanze',`<input id="plLibT" type="text" list="plDl" maxlength="40" autocomplete="off" data-plt="1" placeholder="Name eintippen, z. B. Linde oder Thuja"><datalist id="plDl">${plib().flatMap(([e,g,l])=>l.map(n=>`<option value="${esc(n)}">${e} ${g}</option>`)).join('')}</datalist>`,'plLibT')}
     <div style="margin-top:10px">${field('Gruppe',`<select id="plLibG" data-plg="1"><option value="">Bitte wählen …</option>${PLIB.map(([e,g],gi)=>`<option value="${gi}">${e} ${g}</option>`).join('')}</select>`,'plLibG')}</div><p class="hint" id="plLibH" style="margin:4px 4px 0">Tipp die ersten Buchstaben: Die App schlägt Pflanzen aus der Liste vor. Steht deine nicht darin, wähl die Gruppe selbst.</p><div id="plLibL"></div>
-    ${multi()?`<div style="margin-top:10px">${field('Wo?',`<select id="plWhere">${S.zones.map((z,i)=>`<option value="${i}"${i===zi?' selected':''}>${esc(z.name)}</option>`).join('')}</select>`,'plWhere')}</div>`:''}
-    <p class="hint" style="margin-top:8px">Bäume setzt du immer im Plan: so stimmt die Zahl der Bäume mit dem Plan überein.</p><p class="err" id="plLibErr" role="alert"></p><div class="stack">${btn('Weiter: im Plan setzen','plantLib','plan','primary')}${btn('Ohne Plan eintragen','plantLib','list')}</div>
+    ${multi()?`<div style="margin-top:10px">${field('Wo?',`<select id="plWhere" data-plw="1">${S.zones.map((z,i)=>`<option value="${i}"${i===zi?' selected':''}>${esc(z.name)}</option>`).join('')}</select>`,'plWhere')}</div>`:''}
+    <div id="plOut"${S.zones[zi].kind==='in'?' hidden':''}><p class="hint" style="margin-top:8px">Bäume setzt du immer im Plan: so stimmt die Zahl der Bäume mit dem Plan überein.</p></div><p class="err" id="plLibErr" role="alert"></p><div class="stack" id="plOutB"${S.zones[zi].kind==='in'?' hidden':''}>${btn('Weiter: im Plan setzen','plantLib','plan','primary')}${btn('Ohne Plan eintragen','plantLib','list')}</div><div class="stack" id="plInB"${S.zones[zi].kind==='in'?'':' hidden'}>${btn('Weiter: Zimmer wählen','plantLib','room','primary')}</div>
     <h3>Nicht in der Liste?</h3>${pickRow(false,'plantPick','own','✏️','Selbst eingeben','Name, Art und Bereich')}`]},
   zonesList(i){if(i!==''&&S.zones[+i]){S.zi=+i;geom()}if(S.zones[S.zi].kind==='in'){sheet.name='rooms';zrooms=null;return SHEETS.rooms('')}return [multi()?'Was kommt dazu? · '+esc(zName(S.zi)):'Was kommt dazu?',zonePicker(zpicks,'zPick')+`<div class="stack">${btn('Hinzufügen','zAdd','','primary',!Object.keys(zpicks).length)}</div>`]},
   zoneEdit(i){
@@ -2232,6 +2232,11 @@ const SHEETS={
     ${l.map((x,j)=>`<div class="card" style="display:block;padding:10px 12px;margin-bottom:8px"><label for="pt_${j}" style="font-weight:800">Topf ${j+1}</label><input id="pt_${j}" type="text" list="potDl" maxlength="40" autocomplete="off" data-potp="${j}" value="${esc(x.p)}" placeholder="z. B. Monstera" style="margin-top:6px">${sys.length?`<div class="chips" style="margin-top:8px">${chip(x.irr===true,'potIrr',j+'|1','💧 An der Bewässerung')}${chip(x.irr===false,'potIrr',j+'|0','🪣 Von Hand')}</div>`:''}</div>`).join('')}
     ${sys.length?'':'<p class="hint">Hier gibt es keine Bewässerung, alle Töpfe giesst du von Hand.</p>'}
     <div class="stack">${btn('Speichern','potsSave','','primary')}${btn('Abbrechen','potsX','','link')}</div>`]},
+  plRoom(i){const zi=+i,Z=S.zones[zi];if(!Z||Z.kind!=='in'||!plantDraft)return null;S.zi=zi;geom();const rs=Object.keys(Z.rooms||{}).filter(k=>Z.areas[k]);
+    return ['In welchem Zimmer steht «'+esc(plantDraft.name)+'»? 🪴',`${rs.length?'<h3 style="margin-top:0">Bestehende Zimmer</h3>'+rs.map(k=>pickRow(false,'plRoomSet',k,'🪴',esc(Z.rooms[k]),withZone(zi,()=>{const n=potsOf(K(zi,k));return n+(n===1?' Topf':' Töpfe')}))).join(''):''}
+    <h3>Neues Zimmer</h3><div class="chips" style="margin:4px 0 10px">${ROOMS.filter(n=>!rs.some(k=>Z.rooms[k]===n)).map(n=>chip(false,'plRoomNew',n,n)).join('')}</div>
+    <div class="row" style="flex-wrap:nowrap">${inp('plRoomIn','','type="text" maxlength="30" placeholder="Anderes Zimmer, z. B. Atelier" aria-label="Anderes Zimmer" style="flex:1;min-width:0"')}${btn('Dazu','plRoomNew','','secondary narrow')}</div>
+    <div class="stack">${btn('Zurück','plRoomBack','','link')}</div>`]},
   rooms(i){
     if(i!==''&&S.zones[+i]){S.zi=+i;geom()}if(S.zones[S.zi].kind!=='in')return null;if(!zrooms)zrooms=roomsOf(S.zi);
     return ['Zimmer im Haus 🪴',`<p class="hint">Jedes Zimmer ist ein eigener Bereich. Gib an, wie viele Töpfe dort stehen.</p>${roomPicker(zrooms,'s')}<div class="stack">${btn('Speichern','roomsSave','','primary')}</div>`];
@@ -2736,6 +2741,10 @@ const actions={
   roomDel(v){const [pre,i]=v.split('|'),l=pre==='w'?wiz.rooms:zrooms;l.splice(+i,1);pre==='w'?render():drawSheet()},
   potsOpen(v){const [pre,name]=v.split('|');const Z=S.zones[S.zi];if(pre==='w')commitRooms(wiz.rooms);else if(zrooms)commitRooms(zrooms);const k=Object.keys(Z.rooms||{}).find(x=>Z.rooms[x]===name);if(!k)return;potDraft=null;openSheet('pots',K(S.zi,k)+'|'+pre)},
   plPick(n){const t=$('plLibT');if(t){t.value=I18N.tr(n);t.dispatchEvent(new Event('input',{bubbles:true}))}plGroupList()},
+  plRoomSet(k){const D=plantDraft,Z=S.zones[S.zi];if(!D||!Z.rooms[k])return;S.plants.push({name:D.name,kind:D.kind==='🌳'?'🪴':D.kind,isNew:!!D.isNew,z:k,...(D.isNew?{newAt:todayStr()}:{})});plantDraft=null;save();closeSheet();render();toast('«'+D.name+'» steht jetzt in «'+Z.rooms[k]+'»')},
+  plRoomNew(n){const Z=S.zones[S.zi];n=(n||(($('plRoomIn')||{}).value||'')).trim();if(!n){toast('Bitte gib einen Namen ein.');return}let k=Object.keys(Z.rooms||{}).find(x=>Z.rooms[x]===n&&Z.areas[x]);
+    if(!k){const l=roomsOf(S.zi);if(l.length>=12){toast('Es sind höchstens 12 Zimmer möglich.');return}l.push({name:n,n:1});commitRooms(l);k=Object.keys(Z.rooms).find(x=>Z.rooms[x]===n)}if(k)actions.plRoomSet(k)},
+  plRoomBack(){openSheet('addPlant')},
   potsZ(key){potDraft=null;openSheet('pots',key+'|z')},
   potIrr(v){const [j,x]=v.split('|');potKeep();if(potDraft&&potDraft.l[+j])potDraft.l[+j].irr=x==='1';drawSheet()},
   potAll(x){potKeep();if(potDraft)potDraft.l.forEach(p=>p.irr=x==='1');drawSheet()},
@@ -2881,6 +2890,7 @@ const actions={
     let gi=plibGroup(name);if(gi<0){const g=($('plLibG')||{}).value;if(g===''){$('plLibErr').textContent='«'+name+'» steht nicht in der Liste: Bitte wähl die Gruppe.';return}gi=+g;S.myPlants=[...(S.myPlants||[]),{n:name,g:gi}];save()}
     const kind=PLIB[gi][0],w=$('plWhere');if(w){S.zi=+w.value;geom()}
     const inside=S.zones[S.zi].kind==='in';
+    if(inside){plantDraft={name,kind,isNew:umbauOn()};openSheet('plRoom',String(S.zi));return}
     if(kind==='🌳'&&!inside)how='plan';
     if(how==='plan'&&!inside){plantDraft={name,kind,isNew:umbauOn()};tool=kind==='🌳'?'tree':'plant';closeSheet();openPlan('z');if(!sheet)toast('Tippe auf die Stelle, wo «'+name+'» steht.');return}
     plantDraft={name,kind,isNew:umbauOn(),z:guessPlantZone(kind)};openSheet('plant','new');
@@ -2924,7 +2934,7 @@ document.addEventListener('input',e=>{const d=e.target.dataset;if(d.zb){zbSet(e.
 // Gruppe gewählt: alle Pflanzen dieser Gruppe zum Antippen zeigen
 function plGroupList(){const g=$('plLibG'),box=$('plLibL');if(!g||!box)return;const gi=g.value===''?-1:+g.value,L=gi>=0?(plib()[gi]||[])[2]||[]:[],cur=(($('plLibT')||{}).value||'').trim();
   box.innerHTML=gi<0||!L.length?'':`<p class="label" style="margin:12px 4px 6px">${esc(PLIB[gi][0]+' '+PLIB[gi][1])}: ${L.length} Arten</p><div class="chips" style="flex-wrap:wrap;max-height:260px;overflow:auto">${L.map(n=>chip(I18N.de(cur)===n,'plPick',n,esc(n))).join('')}</div>`}
-document.addEventListener('change',e=>{if(e.target&&e.target.dataset&&e.target.dataset.plg)plGroupList();
+document.addEventListener('change',e=>{if(e.target&&e.target.dataset&&e.target.dataset.plg)plGroupList();if(e.target&&e.target.dataset&&e.target.dataset.plw){const Z=S.zones[+e.target.value],inn=!!Z&&Z.kind==='in';['plOut','plOutB'].forEach(x=>{const el=$(x);if(el)el.hidden=inn});const b=$('plInB');if(b)b.hidden=!inn}
   const t=e.target,d=t.dataset;
   if(d.hdn&&headDraft)headDraft.n=t.value.trim();if(d.hdm&&headDraft)headDraft.model=t.value.trim();
   if(d.hdr&&headDraft){headDraft.reach=num(t.value)||null;headDraft.reachU=true}
