@@ -1205,6 +1205,8 @@ let WIZ0=null;try{WIZ0=TESTV?JSON.parse(localStorage.getItem(SK+'.wiz')||'null')
 function saveWiz(){if(DEMO||!TESTV)return;try{if(wiz){WIZ0={w:wiz,zi:S.zi,plan:view==='plan'||(WIZ0&&WIZ0.w===wiz&&WIZ0.plan&&view!=='wiz')};localStorage.setItem(SK+'.wiz',JSON.stringify(WIZ0))}}catch(e){}}
 function wizEnd(){WIZ0=null;try{localStorage.removeItem(SK+'.wiz')}catch(e){}}
 function resumeCard(){if(DEMO||view!=='main')return '';const W=wiz?{w:wiz,zi:S.zi,plan:WIZ0&&WIZ0.plan}:WIZ0;if(!W||!W.w)return '';const w=W.w,Z=S.zones[W.zi]||S.zones[0];
+  // Garten fertig eingerichtet und die Einrichtung nur geöffnet (Zonen oder Ort), nichts weiter angefangen: nicht zum Fortsetzen anbieten
+  if(ready()&&!w.one&&w.step<=2&&!wiz){wizEnd();return ''}
   const where=w.step===1?'Zonen':w.step===2?'Ort':W.plan?'Plan '+(w.phase==='i'?'· Bewässerung':'· Bereiche'):({plants:'Was wächst?',irr:'Wie giesst du?',size:'Grösse',ground:'Boden und Sonne'}[w.part]||'');
   return `<div style="margin-top:12px">${card({e:'🧭',tone:'sun',title:w.one?'Gartenumbau fortsetzen':'Einrichtung fortsetzen',line:(w.step>=3&&Z?esc(Z.name)+' · ':'')+'weiter bei «'+where+'»',act:'wizResume',st:'due'})}<p class="hint" style="text-align:right;margin:4px 6px 0">${btn('Verwerfen','wizDrop','','link')}</p></div>`}
 function saveUi(){try{localStorage.setItem(SK+'.ui',JSON.stringify(ui))}catch(e){}}
