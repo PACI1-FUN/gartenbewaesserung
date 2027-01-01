@@ -346,6 +346,7 @@ const I18N=(()=>{
   function setLang(l){L=(l!=='de'&&DATA[l])?l:'de';cache=new Map();ex=null;rx=[];rev=null;document.documentElement.lang=LOC[L].slice(0,2);if(L==='de')return;
     ex=Object.create(null);rev=Object.create(null);const d=DATA[L];for(const k in d){if(k.includes('{*}')){const parts=k.split('{*}'),lit=parts.reduce((a,b)=>b.length>a.length?b:a,'');rx.push({re:new RegExp('^'+parts.map(rxe).join('((?:(?! · )[\\s\\S])+?)')+'$'),re2:new RegExp('^'+parts.map(rxe).join('([\\s\\S]+?)')+'$'),lit,len:parts.join('').length,to:d[k]})}else{ex[k]=d[k];if(!(d[k] in rev))rev[d[k]]=k}}
     rx.sort((a,b)=>b.len-a.len||b.lit.length-a.lit.length)}
+  const noW=y=>!/[A-Za-zÄÖÜäöüß]/.test(y.replace(/\b(?:mm|m²|m|km\/h|cm|l|h|A\d)\b|°C/g,''));
   const num=s=>L==='en'?s.replace(/(\d),(\d)/g,'$1.$2'):s;
   function look(t,depth){
     if(keep.has(t))return t;let r=ex[t];if(r!=null)return r;
@@ -357,7 +358,7 @@ const I18N=(()=>{
     {const e=/^((?:[\p{Extended_Pictographic}\u2190-\u21FF\u2300-\u27BF\u2139]\uFE0F?\u200D?)+\s*)(\S[\s\S]*)$/u.exec(t);if(e){const x=look(e[2],depth+1);if(x!=null)return e[1]+x}}
     {const e=/^([\s\S]*?\S)(\s*(?:[\p{Extended_Pictographic}\u2190-\u21FF\u2300-\u27BF]\uFE0F?\u200D?)+)$/u.exec(t);if(e){const x=look(e[1],depth+1);if(x!=null)return x+e[2]}}
     // Zusammengesetzte Texte: zuerst nur, wenn jeder Teil bekannt ist, ganz aussen auch teilweise
-    if(depth<4)for(const sep of [' · ',': ',', ',' – ']){if(t.includes(sep)){const a=t.split(sep),b=a.map(x=>{const y=x.trim();return !/[A-Za-zÄÖÜäöüß]/.test(y)?x:look(y,depth+1)});if(b.every(x=>x!=null))return b.map((x,i)=>a[i].replace(a[i].trim(),x)).join(sep)}}
+    if(depth<4)for(const sep of [' · ',': ',', ',' – ']){if(t.includes(sep)){const a=t.split(sep),b=a.map(x=>{const y=x.trim();return noW(y)?x:look(y,depth+1)});if(b.every(x=>x!=null))return b.map((x,i)=>a[i].replace(a[i].trim(),x)).join(sep)}}
     r=pat(1);if(r!=null)return r;
     if(!depth)for(const sep of [' · ',': ',', ']){if(t.includes(sep)){const a=t.split(sep),b=a.map(x=>tr(x,1));if(b.some((x,i)=>x!==a[i]))return b.join(sep)}}
     return null}
@@ -1279,7 +1280,7 @@ const RAIN_DAYS=[['0','Heute Nacht',1],['1','Gestern',.9],['2','Vorgestern',.75]
 const RAIN_AMT=[[1,'Ein paar Tropfen'],[3,'Schauer'],[10,'Regentag'],[25,'Starkregen'],[40,'Gewitter']];
 const sensWord=v=>v===''||v==null?'Gib den Wert ein, den dein Gerät anzeigt.':+v<15?'Eher trocken':+v<=30?'Feucht genug':'Nass';
 function rainCalc(r,wx){if(!r)return null;if(r.ans==='no')return {r24:0,r27:0,eff:0,sum:0,txt:'kein Regen'};
-  if(r.ans==='wx'){const a=(wx&&wx.past24)||0,b=(wx&&wx.past27)||0;return {r24:a,r27:b,eff:Math.round((a*.9+b*.55)*10)/10,sum:Math.round((a+b)*10)/10,txt:'Wetterdienst '+mm(a+b)}}
+  if(r.ans==='wx'){const a=(wx&&wx.past24)||0,b=(wx&&wx.past27)||0;return {r24:a,r27:b,eff:Math.round((a*.9+b*.55)*10)/10,sum:Math.round((a+b)*10)/10,txt:'Wetterdienst '+mm(Math.round((a+b)*10)/10)}}
   const d=r.d||{};let r24=0,r27=0,eff=0;RAIN_DAYS.forEach(([k,,w])=>{const v=+d[k]||0;if(k==='0'||k==='1')r24+=v;else r27+=v;eff+=v*w});
   const sum=r24+r27;return {r24,r27,eff:Math.round(eff*10)/10,sum,txt:RAIN_DAYS.filter(([k])=>+d[k]).map(([k,t],i)=>(i?t.replace(/^[A-ZÄÖÜ](?=[a-zäöü])/,c=>c.toLowerCase()):t)+' '+mm(+d[k])).join(', ')||'kein Regen'}}
 let soilBack=null,rainDraft=null,ckDraft=null;

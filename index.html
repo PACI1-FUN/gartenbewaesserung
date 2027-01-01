@@ -1226,7 +1226,7 @@ const RAIN_DAYS=[['0','Heute Nacht',1],['1','Gestern',.9],['2','Vorgestern',.75]
 const RAIN_AMT=[[1,'Ein paar Tropfen'],[3,'Schauer'],[10,'Regentag'],[25,'Starkregen'],[40,'Gewitter']];
 const sensWord=v=>v===''||v==null?'Gib den Wert ein, den dein Gerät anzeigt.':+v<15?'Eher trocken':+v<=30?'Feucht genug':'Nass';
 function rainCalc(r,wx){if(!r)return null;if(r.ans==='no')return {r24:0,r27:0,eff:0,sum:0,txt:'kein Regen'};
-  if(r.ans==='wx'){const a=(wx&&wx.past24)||0,b=(wx&&wx.past27)||0;return {r24:a,r27:b,eff:Math.round((a*.9+b*.55)*10)/10,sum:Math.round((a+b)*10)/10,txt:'Wetterdienst '+mm(a+b)}}
+  if(r.ans==='wx'){const a=(wx&&wx.past24)||0,b=(wx&&wx.past27)||0;return {r24:a,r27:b,eff:Math.round((a*.9+b*.55)*10)/10,sum:Math.round((a+b)*10)/10,txt:'Wetterdienst '+mm(Math.round((a+b)*10)/10)}}
   const d=r.d||{};let r24=0,r27=0,eff=0;RAIN_DAYS.forEach(([k,,w])=>{const v=+d[k]||0;if(k==='0'||k==='1')r24+=v;else r27+=v;eff+=v*w});
   const sum=r24+r27;return {r24,r27,eff:Math.round(eff*10)/10,sum,txt:RAIN_DAYS.filter(([k])=>+d[k]).map(([k,t],i)=>(i?t.replace(/^[A-ZÄÖÜ](?=[a-zäöü])/,c=>c.toLowerCase()):t)+' '+mm(+d[k])).join(', ')||'kein Regen'}}
 let soilBack=null,rainDraft=null,ckDraft=null;
