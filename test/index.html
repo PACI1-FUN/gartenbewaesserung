@@ -1957,10 +1957,15 @@ function drawGrid(){
 function planInfo(){
   $('undoBtn').disabled=!UNDO.length;let o;
   if(planMode==='z')o=Object.entries(drawnAreas()).map(([k,v])=>`${ZONES[k].n.replace(' (Haus, Weg, Terrasse)','').replace(' (Lavendel …)','')} ${m2(v)}`);
-  else{const ca=geom().cellArea,c={};S.icells.forEach(s=>{if(s)c[s]=(c[s]||0)+ca});const hs=S.zones[S.zi].heads||[],ks=[...new Set([...Object.keys(c).map(Number),...hs.map(h=>h.s)])].sort((a,b)=>a-b);
+  else{const ca=geom().cellArea,c={},off={},bz={};S.icells.forEach((s,x)=>{const z=S.cells[x];if(s&&z&&ZONES[z]&&ZONES[z].watered){c[s]=(c[s]||0)+ca;const q=bz[z]=bz[z]||{t:0};q[s]=(q[s]||0)+1}else if(s)off[s]=(off[s]||0)+ca});
+    S.cells.forEach((z,x)=>{if(z&&ZONES[z]&&ZONES[z].watered){bz[z]=bz[z]||{t:0};bz[z].t++}});const hs=S.zones[S.zi].heads||[],ks=[...new Set([...Object.keys(c).map(Number),...hs.map(h=>h.s)])].sort((a,b)=>a-b);
     // Zusammenstellung nach Strang: welche Regner hängen an welchem Strang
-    o=ks.map(k=>{const sy=S.systems[k-1]||{},hh=hs.map((h,j)=>h.s===k?j:-1).filter(j=>j>=0);return `Strang ${k} · ${sy.name||IRR_NAMES[sy.type]||'Nr. '+k}${c[k]?' '+m2(c[k]):''}${hh.length?': '+hh.map(j=>{const d=headText(S.zi,j).replace(/&amp;/g,'&').split(' · '),t=d.shift();return t+' ('+d.join(', ')+')'}).join('; '):''}`})}
-  $('areas').style.whiteSpace=planMode==='i'?'pre-line':'';$('areas').textContent=o.length?o.join(planMode==='i'?'\n':' · '):'Noch nichts eingezeichnet.';
+    o=[...new Set([...Object.keys(c),...Object.keys(off)].map(Number).concat(ks))].sort((a,b)=>a-b).map(k=>{const sy=S.systems[k-1]||{},hh=hs.map((h,j)=>h.s===k?j:-1).filter(j=>j>=0);return `Strang ${k} · ${sy.name||IRR_NAMES[sy.type]||'Nr. '+k}${c[k]?' '+m2(Math.round(c[k])):''}${hh.length?': '+hh.map(j=>{const d=headText(S.zi,j).replace(/&amp;/g,'&').split(' · '),t=d.shift();return t+' ('+d.join(', ')+')'}).join('; '):''}`});
+    // Abdeckung je Bereich: nur Flächen, die bewässert werden (Haus, Weg, Terrasse und leere Felder zählen nie)
+    const cv=Object.entries(bz).filter(([,q])=>q.t&&Object.keys(q).length>1).map(([z,q])=>{const w=Object.entries(q).filter(([s])=>s!=='t').sort((a,b)=>b[1]-a[1]),n=w.reduce((x,[,v])=>x+v,0),p=Math.round(n/q.t*100);return `${ZONES[z].n.replace(" (Lavendel …)","")} ${m2(Math.round(q.t*ca))}: ${p} % abgedeckt (${w.map(([s,v])=>'Strang '+s+' '+Math.round(v/q.t*100)+' %').join(', ')})${p<100?' · '+m2(Math.round((q.t-n)*ca))+' nicht abgedeckt':''}`});
+    if(cv.length)o.push('',...cv);
+    const of=Object.values(off).reduce((x,v)=>x+v,0);if(of>=1)o.push(`Nicht gezählt: ${m2(Math.round(of))} auf Haus, Weg, Terrasse oder ausserhalb der Bereiche`)}
+  if(planMode==='i'&&o.length)$('areas').innerHTML=o.map(l=>l?`<div>${esc(l)}</div>`:'<div style="height:6px"></div>').join('');else $('areas').textContent=o.length?o.join(' · '):'Noch nichts eingezeichnet.';
   if(planMode==='z'){const ps=$('pgSum');if(ps)ps.innerHTML=planSum();const d=drawnAreas();Object.keys(ZONES).forEach(k=>{const e=$('pgd_'+k);if(e)e.textContent=d[k]?'Im Plan: '+m2(d[k]):'Noch nicht im Plan'})}
 }
 let lastTap=null,headMove=null,headDraft=null,zTab='b',painting=false,paintErase=false,ihead=false,treeD=4,CS=20;
