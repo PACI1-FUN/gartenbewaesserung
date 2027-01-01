@@ -344,7 +344,7 @@ const I18N=(()=>{
   let L='de',ex=null,rx=[],rev=null,cache=new Map(),miss=null,busy=false;let keep=new Set();const done=new WeakSet();
   const rxe=s=>s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
   function setLang(l){L=(l!=='de'&&DATA[l])?l:'de';cache=new Map();ex=null;rx=[];rev=null;document.documentElement.lang=LOC[L].slice(0,2);if(L==='de')return;
-    ex=Object.create(null);rev=Object.create(null);const d=DATA[L];for(const k in d){if(k.includes('{*}')){const parts=k.split('{*}'),lit=parts.reduce((a,b)=>b.length>a.length?b:a,'');rx.push({re:new RegExp('^'+parts.map(rxe).join('((?:(?! · )[\\s\\S])+?)')+'$'),re2:new RegExp('^'+parts.map(rxe).join('([\\s\\S]+?)')+'$'),lit,len:parts.join('').length,to:d[k]})}else{ex[k]=d[k];if(!(d[k] in rev))rev[d[k]]=k}}
+    ex=Object.create(null);rev=Object.create(null);const d=DATA[L];for(const k in d){if(k.includes('{*}')){const parts=k.split('{*}'),lit=parts.reduce((a,b)=>b.length>a.length?b:a,'');rx.push({re:new RegExp('^'+parts.map(rxe).join('([^·]+?)')+'$'),re2:new RegExp('^'+parts.map(rxe).join('([\\s\\S]+?)')+'$'),lit,len:parts.join('').length,to:d[k]})}else{ex[k]=d[k];if(!(d[k] in rev))rev[d[k]]=k}}
     rx.sort((a,b)=>b.len-a.len||b.lit.length-a.lit.length)}
   const noW=y=>!/[A-Za-zÄÖÜäöüß]/.test(y.replace(/\b(?:mm|m²|m|km\/h|cm|l|h|A\d)\b|°C/g,''));
   const num=s=>L==='en'?s.replace(/(\d),(\d)/g,'$1.$2'):s;
