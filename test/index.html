@@ -225,6 +225,7 @@ details.more summary::-webkit-details-marker { display: none; } details.more sum
 .sheet .is-off { opacity: .5; }
 .spinner { width: 18px; height: 18px; border-radius: 50%; border: 3px solid var(--line); border-top-color: var(--text); animation: spin .8s linear infinite; flex: none; }
 @keyframes spin { to { transform: rotate(360deg); } }
+.ckzone{margin-bottom:10px}.ckzone>.card{margin-bottom:0}.ckzone .fold-ic{display:inline-block;width:14px;color:var(--muted);font-size:13px;margin-right:4px}.ckzone .ckz-list{margin:8px 0 0 18px}.ckzone .ckz-list .card{margin-bottom:8px}
 .toast { pointer-events: none; position: fixed; z-index: 99; left: 50%; bottom: calc(var(--tabbar) + 24px); transform: translateX(-50%); width: max-content; max-width: min(300px, calc(100vw - 32px)); background: var(--text); color: var(--bg); border-radius: 16px; padding: 12px 18px; font-weight: 700; font-size: 14.5px; text-align: center; }
 .fine { text-align: center; color: var(--muted); font-size: 12.5px; padding: 22px 12px 0; }
 
@@ -1515,6 +1516,19 @@ function vSetup(){
 // Nach der ersten Einrichtung: Hinweis in «Heute», bis er bestätigt ist
 function setupDoneCard(){if(DEMO||!S.setupMsg)return '';
   return `<section class="party" style="margin-top:12px">${confetti()}<div><div class="em" aria-hidden="true">🎉</div><h2>Einrichtung abgeschlossen</h2><p>Ab jetzt gibt dir die App jeden Tag Hinweise zur Bewässerung, gemäss deinem Tagescheck: Aus Wetter, Regen und Fingerprobe rechnet sie, welcher Bereich heute Wasser braucht, wie viel und womit.</p><div class="pills" style="justify-content:center"><span>1. Tagescheck am Morgen</span><span>2. Empfehlung lesen</span><span>3. Abhaken</span></div><p style="margin-top:10px">Ändern kannst du alles im Reiter «Zonen».</p><div class="stack" style="margin-top:8px">${btn('Verstanden','setupAck','','primary')}</div></div></section>`}
+// Tagescheck: zuerst Regen, dann «Zuletzt gegossen», danach die Zonen zum Aufklappen (eine Zone mit einem Tipp bestätigen)
+let ckOpen={};
+const ckCard=(i,title)=>card({e:i.e,tone:i.tone,title:title||i.t,line:i.line,act:'item',val:i.k,st:i.due?'due':'',check:'itemOk',checkLabel:(title||i.t)+(i.ok?': geprüft':': bestätigen')}).replace('class="card ','class="card '+(i.ok?'is-ok ':''));
+function ckZones(it){const g={};it.filter(i=>i.k.startsWith('m:')).forEach(i=>{const zi=kz(i.k.slice(2));(g[zi]=g[zi]||[]).push(i)});return g}
+function ckList(it){
+  const rank=k=>k==='rain'||k==='r24'||k==='r27'?0:k==='last'?1:k==='meter'?2:3;
+  const top=it.filter(i=>!i.k.startsWith('m:')).sort((a,b)=>rank(a.k)-rank(b.k)),g=ckZones(it);
+  return top.map(i=>ckCard(i)).join('')+Object.keys(g).map(zi=>{const l=g[zi],Z=S.zones[zi]||{},n=l.length,ok=l.filter(i=>i.ok).length,miss=l.filter(i=>!i.has).length,again=l.filter(i=>i.due&&i.has).length,all=ok===n;
+    const open=ckOpen[zi]!=null?ckOpen[zi]:miss>0;
+    const line=miss?`${miss} von ${n} ${n===1?'Bereich':'Bereichen'} noch ohne Angabe`:all?`${n} ${n===1?'Bereich':'Bereiche'} geprüft`:`${n} ${n===1?'Bereich':'Bereiche'}${ok?` · ${ok} geprüft`:''} · mit einem Tipp bestätigen`;
+    const head=card({e:Z.kind==='in'?'🪴':'🏡',tone:Z.kind==='in'?'peach':'sand',title:`<span class="fold-ic" aria-hidden="true">${open?'▾':'▸'}</span>`+esc(zName(+zi)),line,act:'ckFold',val:zi,st:miss||again?'due':'',check:'zoneOk',checkLabel:zName(+zi)+(all?': geprüft':': ganze Zone bestätigen')}).replace('class="card ','class="card '+(all?'is-ok ':'')).replace(icon('next','chev'),'');
+    return `<div class="ckzone${open?' open':''}">${head}${open?`<div class="ckz-list">${l.map(i=>ckCard(i,bName(+zi,kk(i.k.slice(2)))+(i.has?': '+soilText(checkDraft().m[i.k.slice(2)]).toLowerCase().replace('messgerät','Messgerät'):''))).join('')}</div>`:''}</div>`}).join('');
+}
 function vCheck(){
   const it=checkItems(),open=it.filter(i=>i.due||!i.has).length,ok=it.filter(i=>i.ok).length,c=S.ck;
   const back=c.age>=3&&S.last?info('👋','sun',`Letzter Eintrag vor ${c.age} Tagen`,'Der Boden hat sich seither verändert. Mach die Fingerprobe bitte neu.'):'';
@@ -1523,7 +1537,7 @@ function vCheck(){
   return `<div class="page">${startHead()}${resumeCard()}${setupDoneCard()}${demoBar()}${impBar()}
   ${hero('sun','Zeit für den Tagescheck 👆',open?'Tippe an, was fehlt.':'Alles da, kurz bestätigen.',[ok,it.length])}${back}${place}${err}
   ${sec('Stimmt das heute?',open?open+' offen':'')}
-  ${it.map(i=>card({e:i.e,tone:i.tone,title:i.t,line:i.line,act:'item',val:i.k,st:i.due?'due':'',check:'itemOk',checkLabel:i.t+(i.ok?': geprüft':': bestätigen')}).replace('class="card ','class="card '+(i.ok?'is-ok ':''))).join('')}
+  ${ckList(it)}
   <div class="stack">${btn(fcBusy?'Wetter wird geholt …':open?`Noch ${open} ${open===1?'Angabe':'Angaben'}`:'Passt so, Empfehlung zeigen','run','','primary',open||fcBusy)}${recheck?btn('Zurück zur Empfehlung','recheckOff','','link'):''}</div></div>`;
 }
 function resultMood(R){
@@ -2545,6 +2559,9 @@ const actions={
   locCoord(){const lat=numOf('lat'),lon=numOf('lon');if(lat===null||lon===null||Math.abs(lat)>90||Math.abs(lon)>180){$('locErr').textContent='Bitte beide Zahlen prüfen.';return}setLoc({name:'Standort '+lat+', '+lon,lat,lon})},
   locDel(){S.loc=null;fc=null;save();closeSheet();render()},
   item:stepItem,
+  ckFold(zi){const g=ckZones(checkItems())[zi]||[];const cur=ckOpen[zi]!=null?ckOpen[zi]:g.some(i=>!i.has);ckOpen[zi]=!cur;render()},
+  zoneOk(zi){const c=checkDraft(),g=ckZones(checkItems())[zi]||[];const miss=g.find(i=>!i.has);if(miss){ckOpen[zi]=true;render();stepItem(miss.k);toast('Zuerst die fehlenden Bereiche angeben.');return}
+    const all=g.every(i=>i.ok);g.forEach(i=>{const t=c.m[i.k.slice(2)];if(t){t.ok=!all;if(all)t.user=true}});save();render();if(!all)toast('«'+zName(+zi)+'»: alle Bereiche bestätigt')},
   itemOk(k){
     const c=checkDraft(),it=checkItems().find(i=>i.k===k);if(!it)return;
     if(it.due&&!(it.has&&k.startsWith('m:'))){stepItem(k);return}
