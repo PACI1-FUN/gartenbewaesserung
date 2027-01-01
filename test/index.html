@@ -356,6 +356,7 @@ const I18N=(()=>{
     {const e=/^((?:[\p{Extended_Pictographic}\u2190-\u21FF\u2300-\u27BF\u2139]\uFE0F?\u200D?)+\s*)(\S[\s\S]*)$/u.exec(t);if(e){const x=look(e[2],depth+1);if(x!=null)return e[1]+x}}
     {const e=/^([\s\S]*?\S)(\s*(?:[\p{Extended_Pictographic}\u2190-\u21FF\u2300-\u27BF]\uFE0F?\u200D?)+)$/u.exec(t);if(e){const x=look(e[1],depth+1);if(x!=null)return x+e[2]}}
     // Zusammengesetzte Texte: zuerst nur, wenn jeder Teil bekannt ist, ganz aussen auch teilweise
+    {const e=/^(·\s*)?([\s\S]*?[^\s·])(\s*·)?$/.exec(t);if(e&&(e[1]||e[3])){const x=look(e[2],depth+1);if(x!=null)return (e[1]||'')+x+(e[3]||'')}}
     if(depth<4)for(const sep of [' · ',': ',', ',' – ']){if(t.includes(sep)){const a=t.split(sep),b=a.map(x=>{const y=x.trim();return noW(y)?x:look(y,depth+1)});if(b.every(x=>x!=null))return b.map((x,i)=>a[i].replace(a[i].trim(),x)).join(sep)}}
     {const e=/^(\d+(?:[.,]\d+)?\s+)(\D[\s\S]*)$/.exec(t);if(e){const x=look(e[2],depth+1);if(x!=null)return e[1]+x}}
     {const e=/^([\s\S]*?\D)(\s+[\d.,]+(?:\s*(?:m²|m|mm|l|°C|km\/h|Min\.|Std\.|%))?)$/.exec(t);if(e){const x=look(e[1],depth+1);if(x!=null)return x+e[2]}}
@@ -1619,7 +1620,7 @@ function vResult(R){
   ${refineCards()}
   ${zoneGroups(R.zr,'Deine Bereiche',z=>card({e:ZONE_EMOJI[z.base][0],tone:ZONE_EMOJI[z.base][1],title:bName(z.zi,z.base),line:(z.status==='go'?(rest.includes(z)?zoneAct(z):'Heute giessen · siehe oben'):z.status==='stop'?(R.frost?'Nicht giessen: Frostgefahr':'Nicht giessen: schon zu nass'):'Kein Wasser nötig · Check '+inDays(z.daysNext))+(sizeGuess(z.k)?' · Grösse prüfen':''),act:'sheet',val:'zone:'+z.k}))}
   ${R.tasks.length?'':`<p class="hint" style="margin:12px 4px 0">Nächster Check: ${ckNext()} um ${ckTime()} Uhr${next<=1&&ckNext()!=='morgen'?' (bei Hitze schon morgen prüfen)':''}.${n>1&&!DEMO?` 🔥 ${n} Tage in Folge dabei.`:''}</p>`}
-  <div class="stack">${btn('Tagescheck ändern','sheet','ckPlan')}</div><p class="hint" style="text-align:center;margin:6px 4px 0">${ckPlanText()} · ${btn('Heutige Angaben korrigieren','recheck','','link')}</p>
+  <div class="stack">${btn('Tagescheck ändern','sheet','ckPlan')}</div><p class="hint" style="text-align:center;margin:6px 4px 0"><span>${ckPlanText()}</span> · ${btn('Heutige Angaben korrigieren','recheck','','link')}</p>
   ${wk.length?sec('Dein Wochenplan')+wk.map(w=>card({e:'📅',tone:w.v==='passt'?'leaf':'sun',title:esc(w.s.name),line:w.v[0].toUpperCase()+w.v.slice(1),act:'sheet',val:'week:'+w.i})).join(''):''}
   ${sec('Gut zu wissen')}${fold('Tipps für deine Bereiche',tipsHTML([...new Set(R.zr.map(z=>potK(z.base)?'pot':z.base))],true))}${fold('So wurde gerechnet',`${hasOut()?`<p>Heute verdunsten draussen schätzungsweise ${R.et0.toFixed(1).replace('.',',')} Liter pro m², je nach Monat, Temperatur und Sonne. Dazu kommen die Pflanzen je Bereich, der Boden (${[...new Set(R.zr.filter(z=>!z.inside).map(z=>SOIL[z.soil].n))].join(', ')}) und der Regen, von dem etwa 80 % im Boden ankommen.</p>`:''}${R.zr.some(z=>z.inside)?'<p>Im Haus zählen weder Regen noch Wetter. Die App rechnet mit wenig Verdunstung, im Winter noch weniger, und mit deiner Fingerprobe.</p>':''}<p>Das sind Richtwerte, keine Messungen. Im Zweifel gilt die Fingerprobe.</p>`)}</div>`;
 }
