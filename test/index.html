@@ -2482,7 +2482,7 @@ function wizAdvance(){
 const zoneSystems=zi=>S.systems.map((s,i)=>i).filter(i=>S.systems[i].type!=='manual'&&(S.systems[i].zones.some(k=>kz(k)===zi)||(S.zones[zi].icells||[]).includes(i+1)));
 function wizPlanNext(){closeSheet();if(!wiz)return;const zi=wiz.planZone!=null?wiz.planZone:S.zi,one=wiz.one;wiz.planZone=null;wiz.phase=null;wizAdvance();openSheet('zoneDone',zi+'|'+(one?1:0))}
 function wizEnter(){
-  if(wiz.part==='plants'){wiz.picks={};wiz.rooms=S.zones[S.zi].kind==='in'?roomsOf(S.zi):[];if(wiz.one&&S.zones[S.zi].kind!=='in')Object.keys(S.areas).filter(k=>ZONES[k]&&!ZONES[k].room).forEach(k=>{wiz.picks[k]=k==='pot'?((S.dims.pot||{}).n||quickArea(k)):S.areas[k]})}
+  if(wiz.part==='plants'){wiz.picks={};wiz.rooms=S.zones[S.zi].kind==='in'?roomsOf(S.zi):[];if(S.zones[S.zi].kind!=='in')Object.keys(S.areas).filter(k=>ZONES[k]&&!ZONES[k].room).forEach(k=>{wiz.picks[k]=k==='pot'?((S.dims.pot||{}).n||quickArea(k)):S.areas[k]})}
   else wizIrrPrefill();
 }
 // Bewässerung der gewählten Zone übernehmen
@@ -2570,7 +2570,7 @@ const actions={
     if(wiz.step===1){setZones(wiz.n,wiz.inside,wiz.names);save();wiz.step=S.zones.some(z=>z.kind!=='in')?2:3;S.zi=0;geom();wiz.part='plants';wizEnter();render(true);return}
     if(wiz.step===2){locList=null;locMsg='';locQ='';wiz.step=3;S.zi=0;geom();wiz.part='plants';wizEnter();render(true);return}
     if(wiz.part==='plants'){
-      if(S.zones[S.zi].kind==='in')commitRooms(wiz.rooms);else{if(wiz.one)Object.keys(S.areas).filter(k=>ZONES[k]&&!ZONES[k].room&&wiz.picks[k]==null).forEach(k=>{delete S.areas[k];if(S.dims)delete S.dims[k];S.cells=S.cells.map(x=>x===k?'':x)});addZones(wiz.picks)}
+      if(S.zones[S.zi].kind==='in')commitRooms(wiz.rooms);else{Object.keys(S.areas).filter(k=>ZONES[k]&&!ZONES[k].room&&wiz.picks[k]==null).forEach(k=>{delete S.areas[k];if(S.dims)delete S.dims[k];S.cells=S.cells.map(x=>x===k?'':x)});addZones(wiz.picks)}
       if(wiz.allMap&&S.zones[S.zi].kind!=='in'&&applyAll(S.zi)){save();toast('Bewässerung wie in der ersten Zone übernommen');v='skip'}
       else{wiz.part='irr';wizEnter();render(true);return}}
     if(wiz.part==='irr'&&v!=='skip')wizCommitIrr();
@@ -2786,7 +2786,7 @@ const actions={
     ihead=false;headMove=null;headDraft=null;painting=false;lastTap=null;
     if(wiz&&wiz.planZone!=null){plantDraft=null;S.started=true;save();
       const zs=zoneSystems(S.zi);
-      if(wiz.phase==='z'&&zs.length){wiz.phase='i';planMode='i';itool=String(zs[0]+1);ihead=zs.some(n=>isSpray(S.systems[n].type));render(true);toast('Jetzt die Bewässerung einzeichnen');return}
+      if(wiz.phase==='z'&&zs.length){wiz.phase='i';planMode='i';itool=String(zs[0]+1);ihead=zs.some(n=>isSpray(S.systems[n].type));render(true);return}
       let iss=[];try{iss=planIssues(S.zi)}catch(e){console.error(e)}
       if(iss.length){openSheet('planCheck',String(S.zi));return}
       wizPlanNext();return}
