@@ -338,7 +338,7 @@ video { width: 100%; border-radius: 16px; background: #000; display: block; marg
 <nav class="tabbar" id="tabbar" aria-label="Bereiche" hidden><div></div></nav>
 <dialog class="sheet" id="sheet" aria-labelledby="sheetTitle"></dialog>
 <input type="file" id="fileIn" accept=".json,.pdf,.txt,image/*,application/pdf" aria-label="Datei wählen" hidden>
-<script src="i18n.js?v=56581bd7"></script>
+<script src="i18n.js?v=29db2cd4"></script>
 <script>
 // Übersetzung: Die App ist auf Deutsch geschrieben. In anderen Sprachen übersetzt diese Schicht jeden angezeigten Text
 // anhand von i18n.js: Absätze mit Fettschrift als Ganzes, sonst Textknoten und Attribute. Schlüssel mit {*} sind Muster.
@@ -364,10 +364,10 @@ const I18N=(()=>{
     // Zusammengesetzte Texte: zuerst nur, wenn jeder Teil bekannt ist, ganz aussen auch teilweise
     {const e=/^(·\s*)?([\s\S]*?[^\s·])(\s*·)?$/.exec(t);if(e&&(e[1]||e[3])){const x=look(e[2],depth+1);if(x!=null)return (e[1]||'')+x+(e[3]||'')}}
     if(depth<7)for(const sep of [' · ',': ','; ',', ',' – ']){if(t.includes(sep)){const a=t.split(sep),b=a.map(x=>{const y=x.trim();return noW(y)?x:look(y,depth+1)});if(b.every(x=>x!=null))return b.map((x,i)=>a[i].replace(a[i].trim(),x)).join(sep)}}
-    {const e=/^(\d+(?:[.,]\d+)?\s+)(\D[\s\S]*)$/.exec(t);if(e){const x=look(e[2],depth+1);if(x!=null)return e[1]+x}}
+    {const e=/^(\d+(?:[.,]\d+)?×?\s+)(\D[\s\S]*)$/.exec(t);if(e){const x=look(e[2],depth+1);if(x!=null)return e[1]+x}}
     {const e=/^([\s\S]*?\D)(\s+[\d.,]+(?:\s*(?:m²|m|mm|l|°C|km\/h|Min\.|Std\.|%))?)$/.exec(t);if(e){const x=look(e[1],depth+1);if(x!=null)return x+e[2]}}
     r=pat(1);if(r!=null)return r;
-    if(!depth)for(const sep of [' · ',': ',', ']){if(t.includes(sep)){const a=t.split(sep),b=a.map(x=>tr(x,1));if(b.some((x,i)=>x!==a[i]))return b.join(sep)}}
+    if(depth<2)for(const sep of [' · ',': ',', ']){if(t.includes(sep)){const a=t.split(sep),b=a.map(x=>tr(x,1));if(b.some((x,i)=>x!==a[i]))return b.join(sep)}}
     return null}
   function tr(s,depth=0,quiet){
     if(L==='de'||!s)return s;const m=/^(\s*)([\s\S]*?)(\s*)$/.exec(s),t=m[2];if(!/[A-Za-zÄÖÜäöüß]/.test(t))return s;
@@ -986,7 +986,7 @@ function applyV4(p){
     S.zones[i].heads=ok&&Array.isArray(z.heads)?z.heads.filter(h=>h&&h.s>=1).map(h=>({s:+h.s,...(h.reach?{reach:clampN(h.reach,1,30)}:{}),...(h.n?{n:String(h.n).slice(0,20)}:{}),...(h.model?{model:String(h.model).slice(0,40)}:{}),...(SYS_TYPES.includes(h.t)&&isSpray(h.t)?{t:h.t}:{}),...([90,180,270].includes(+h.ang)?{ang:+h.ang,dir:DIRS.some(d=>d[0]===+h.dir)?+h.dir:0}:{}),...placePos(z.cols>1?h.c/(z.cols-1):.5,z.rows>1?h.r/(z.rows-1):.5)})):[];
   });
   S.zi=0;const L=p.loc;S.loc=L&&clampN(L.lat,-90,90)!==null&&clampN(L.lon,-180,180)!==null?{name:String(L.name||'Standort').slice(0,60),lat:+L.lat,lon:+L.lon}:null;
-  S.systems=(Array.isArray(p.systems)?p.systems:[]).map(normSys).filter(Boolean).slice(0,9);
+  S.systems=(Array.isArray(p.systems)?p.systems:[]).map(normSys).filter(Boolean);
   S.hasIrr=S.systems.length?true:p.hasIrr===false?false:null;
   S.irr=null;S.done=false;S.today=null;S.ck=null;S.started=true;S.imp=null;
   normalizeState();save();
@@ -1035,15 +1035,15 @@ function applyImport(n,label){
   if(prev){Object.entries(prev.areas).forEach(([k,v])=>{if(!(k in S.areas))S.areas[k]=v});prev.plants.forEach(p=>{if(!S.plants.some(q=>q.name===p.name))S.plants.push(p)})}
   let sys=Array.isArray(n.systems)?n.systems.map(normSys).filter(Boolean):[];
   if(!sys.length&&n.irr){const lg=sysFromLegacy(n.irr);if(lg)sys=[lg]}
-  sys=sys.slice(0,9);sys.forEach((s,i)=>{if(!s.name||s.name==='System')s.name='System '+(i+1)});
+  sys.forEach((s,i)=>{if(!s.name||s.name==='System')s.name='System '+(i+1)});
   const off=prev?prev.sys.length:0;
   sys.forEach(s=>{s.zones=s.zones.map(k=>K(S.zi,kk(k)))});
-  S.systems=prev?prev.sys.concat(sys).slice(0,9):sys;
+  S.systems=prev?prev.sys.concat(sys):sys;
   S.hasIrr=S.systems.length?true:((n.hasIrr===false||(n.irr&&n.irr.type==='none'))?false:null);
   S.icells=Array(GC*GR).fill('');
   const ig=n.irr_grid;
   if(sys.length&&ig&&ig.keys&&ig.keys.length===ig.cols*ig.rows&&ig.keys.some(Boolean)){
-    S.icells=embed(ig.keys.map(v=>{v=parseInt(v);return v>=1&&v<=sys.length&&v+off<=9?v+off:''}),ig.cols,ig.rows);
+    S.icells=embed(ig.keys.map(v=>{v=parseInt(v);return v>=1&&v<=sys.length?v+off:''}),ig.cols,ig.rows);
   }
   S.irr=null;S.done=false;S.today=null;S.ck=null;S.started=true;
   S.imp={label,hl,missing:missing.concat(sysMissing(sys)),notes,zones:gridOk,plantsN:pl.length,sys:sys.length>0,defaults};
@@ -1880,7 +1880,7 @@ const SUN={'1.15':'überwiegend sonnig','1':'gemischt','0.8':'überwiegend schat
 
 /* Plan zeichnen */
 const UNDO=[];
-const SYSCOL=['#1d5fa8','#c2410c','#7c3aed','#0f766e','#a16207','#be185d','#334155','#4d7c0f','#9f1239'];
+const SYSCOL=['#1d5fa8','#c2410c','#7c3aed','#0f766e','#a16207','#be185d','#334155','#4d7c0f','#9f1239','#0369a1','#ea580c','#6d28d9','#047857','#ca8a04','#db2777','#475569','#65a30d','#b91c1c'];
 function pushUndo(){UNDO.push(JSON.stringify({c:S.cells,i:S.icells,p:S.plants,h:S.zones[S.zi].heads,x:S.zones[S.zi].cut||[]}));if(UNDO.length>30)UNDO.shift()}
 // Leerer Plan: den grössten Bereich (ab 40 % der Angaben) über die ganze Fläche legen, der Rest wird darüber gemalt
 let planPre='';
@@ -1913,7 +1913,7 @@ function openPlan(mode){
 function vPlan(){
   const g=geom(),i=planMode==='i',sys=activeSystems();
   const cur=S.systems[parseInt(itool)-1],spray=cur&&isSpray(cur.type);
-  const tools=i?chip(ihead,'ihead','','📍 Regner setzen')+sys.map((s,n)=>chip(itool===String(n+1)&&!ihead,'itool',n+1,`<span class="sw" style="background:${SYSCOL[n%9]}"></span>${n+1} ${esc(s.name||IRR_NAMES[s.type])}`)).join('')+btn('➕ Bewässerung','sheet','sysNew','chip')+(sys.length?chip(itool==='erase','itool','erase','🧽 Radieren'):'')
+  const tools=i?chip(ihead,'ihead','','📍 Regner setzen')+sys.map((s,n)=>chip(itool===String(n+1)&&!ihead,'itool',n+1,`<span class="sw" style="background:${SYSCOL[n%SYSCOL.length]}"></span>${n+1} ${esc(s.name||IRR_NAMES[s.type])}`)).join('')+btn('➕ Bewässerung','sheet','sysNew','chip')+(sys.length?chip(itool==='erase','itool','erase','🧽 Radieren'):'')
     :Object.entries(ZONES).filter(([k,z])=>!z.room).map(([k,z])=>chip(tool===k,'tool',k,k==='tree'?'🌳 Baum setzen':`<span class="sw" style="background:${z.c}"></span>${k==='none'?'Haus, Weg, Terrasse':z.n}`)).join('')+chip(tool==='plant','tool','plant','🌸 Pflanze')+chip(tool==='name','tool','name','🏷️ Benennen')+chip(tool==='cut','tool','cut','✂️ Zuschneiden')+chip(tool==='erase','tool','erase','🧽 Radieren');
   const hc=sys.map((s,n)=>[s,n]).filter(([s])=>isSpray(s.type)&&s.count).map(([s,n])=>esc(s.name||IRR_NAMES[s.type])+': '+S.zones.reduce((x,z)=>x+(z.heads||[]).filter(h=>h.s===n+1).length,0)+' von '+s.count+' gesetzt').join(' · ');
   const hint=i?(ihead?(hc?'<b>'+hc+'.</b> ':'')+`<b>1.</b> Tippe dorthin, wo ein Regner steht. <b>2.</b> Wähle Strang und Regner. <b>3.</b> Stell Reichweite und Winkel ein. Die App färbt die Fläche ein. Einen gesetzten Regner <b>ziehen</b> verschiebt ihn, kurz antippen ändert oder entfernt ihn.`:`Male die <b>ganze Fläche</b>, die diese Bewässerung nass macht, nicht nur einen Punkt.${spray?' Regner selbst setzt du mit «📍 Regner setzen».':''} Ein Feld nochmals antippen entfernt es.`)
@@ -1957,8 +1957,8 @@ function styleCell(d,i,g){
   }else{
     if(z)d.style.background=`color-mix(in srgb,${ZONES[z].c} 40%,${t?'transparent':'var(--card)'})`;
     const s=S.icells[i],h=headAt(i);
-    if(h>=0){const hd=S.zones[S.zi].heads[h],n=hd.s,tg=hd.n?headTag(S.zi,h):n+headTag(S.zi,h);d.innerHTML=`<span class="dot head" style="background:${SYSCOL[(n-1)%9]};font-weight:800;color:#fff;font-size:calc(var(--cs) * ${tg.length>2?.38:tg.length>1?.46:.55})" title="${esc(tg)}">${esc(tg.slice(0,3))}</span>`}
-    else if(s){d.style.background=`color-mix(in srgb,${SYSCOL[(s-1)%9]} 30%,var(--card))`;d.innerHTML=S.systems.filter(x=>isSpray(x.type)||x.type==="drip").length>1?`<span class="dot" style="background:${SYSCOL[(s-1)%9]};opacity:.55;transform:scale(.55)">${s}</span>`:''}
+    if(h>=0){const hd=S.zones[S.zi].heads[h],n=hd.s,tg=hd.n?headTag(S.zi,h):n+headTag(S.zi,h);d.innerHTML=`<span class="dot head" style="background:${SYSCOL[(n-1)%SYSCOL.length]};font-weight:800;color:#fff;font-size:calc(var(--cs) * ${tg.length>2?.38:tg.length>1?.46:.55})" title="${esc(tg)}">${esc(tg.slice(0,3))}</span>`}
+    else if(s){d.style.background=`color-mix(in srgb,${SYSCOL[(s-1)%SYSCOL.length]} 30%,var(--card))`;d.innerHTML=S.systems.filter(x=>isSpray(x.type)||x.type==="drip").length>1?`<span class="dot" style="background:${SYSCOL[(s-1)%SYSCOL.length]};opacity:.55;transform:scale(.55)">${s}</span>`:''}
   }
 }
 function drawGrid(){
@@ -1968,7 +1968,7 @@ function drawGrid(){
   // Baumkronen und Reichweite der Regner als Kreise
   const ov=(r,c,m,cls,col)=>{const R=m/g.cm*(CS+1),x=(c+.5)*(CS+1)-R,y=(r+.5)*(CS+1)-R,e=document.createElement('div');e.className='ov '+cls;Object.assign(e.style,{left:x+'px',top:y+'px',width:2*R+'px',height:2*R+'px'});if(col)e.style.borderColor=col;f.appendChild(e)};
   if(planMode==='z')S.plants.forEach(p=>{if(p.kind==='🌳'&&p.r!=null&&p.d)ov(p.r,p.c,p.d/2,'crown')});
-  else (S.zones[S.zi].heads||[]).forEach(h=>{const s=S.systems[h.s-1];if(!s)return;ov(h.r,h.c,hReach(h),'reach',SYSCOL[(h.s-1)%9]);const a=h.ang||360;if(a<360){const e=f.lastChild,c=SYSCOL[(h.s-1)%9];e.style.background=`conic-gradient(from ${(h.dir||0)-a/2}deg, color-mix(in srgb,${c} 22%,transparent) 0deg ${a}deg, transparent ${a}deg)`}});
+  else (S.zones[S.zi].heads||[]).forEach(h=>{const s=S.systems[h.s-1];if(!s)return;ov(h.r,h.c,hReach(h),'reach',SYSCOL[(h.s-1)%SYSCOL.length]);const a=h.ang||360;if(a<360){const e=f.lastChild,c=SYSCOL[(h.s-1)%SYSCOL.length];e.style.background=`conic-gradient(from ${(h.dir||0)-a/2}deg, color-mix(in srgb,${c} 22%,transparent) 0deg ${a}deg, transparent ${a}deg)`}});
   host.appendChild(f);host.onpointerdown=gridDown;host.onpointermove=e=>{if(painting)paintAt(cellAt(e))};planInfo();
 }
 function planInfo(){
@@ -1977,7 +1977,7 @@ function planInfo(){
   else{const ca=geom().cellArea,c={},off={},bz={};S.icells.forEach((s,x)=>{const z=S.cells[x];if(s&&z&&ZONES[z]&&ZONES[z].watered){c[s]=(c[s]||0)+ca;const q=bz[z]=bz[z]||{t:0};q[s]=(q[s]||0)+1}else if(s)off[s]=(off[s]||0)+ca});
     S.cells.forEach((z,x)=>{if(z&&ZONES[z]&&ZONES[z].watered){bz[z]=bz[z]||{t:0};bz[z].t++}});const hs=S.zones[S.zi].heads||[],ks=[...new Set([...Object.keys(c).map(Number),...hs.map(h=>h.s)])].sort((a,b)=>a-b);
     // Zusammenstellung nach Strang: welche Regner hängen an welchem Strang
-    o=[...new Set([...Object.keys(c),...Object.keys(off)].map(Number).concat(ks))].sort((a,b)=>a-b).map(k=>{const sy=S.systems[k-1]||{},hh=hs.map((h,j)=>h.s===k?j:-1).filter(j=>j>=0);return '\u0002'+SYSCOL[(k-1)%9]+'\u0002'+`Strang ${k} · ${sy.name||IRR_NAMES[sy.type]||'Nr. '+k}${c[k]?' '+m2(Math.round(c[k])):''}${hh.length?': '+hh.map(j=>{const d=headText(S.zi,j).replace(/&amp;/g,'&').split(' · '),t=(hs[j].n?'':k)+d.shift();return t+' ('+d.join(', ')+')'}).join('; '):''}`});
+    o=[...new Set([...Object.keys(c),...Object.keys(off)].map(Number).concat(ks))].sort((a,b)=>a-b).map(k=>{const sy=S.systems[k-1]||{},hh=hs.map((h,j)=>h.s===k?j:-1).filter(j=>j>=0);return '\u0002'+SYSCOL[(k-1)%SYSCOL.length]+'\u0002'+`Strang ${k} · ${sy.name||IRR_NAMES[sy.type]||'Nr. '+k}${c[k]?' '+m2(Math.round(c[k])):''}${hh.length?': '+hh.map(j=>{const d=headText(S.zi,j).replace(/&amp;/g,'&').split(' · '),t=(hs[j].n?'':k)+d.shift();return t+' ('+d.join(', ')+')'}).join('; '):''}`});
     // Abdeckung je Bereich: nur Flächen, die bewässert werden (Haus, Weg, Terrasse und leere Felder zählen nie)
     const cv=Object.entries(bz).filter(([,q])=>q.t&&Object.keys(q).length>1).map(([z,q])=>{const w=Object.entries(q).filter(([s])=>s!=='t').sort((a,b)=>b[1]-a[1]),n=w.reduce((x,[,v])=>x+v,0),p=Math.round(n/q.t*100);return `${ZONES[z].n.replace(" (Lavendel …)","")} ${m2(Math.round(q.t*ca))}: ${p} % abgedeckt (${w.map(([s,v])=>'Strang '+s+' '+Math.round(v/q.t*100)+' %').join(', ')})${p<100?' · '+m2(Math.round((q.t-n)*ca))+' nicht abgedeckt':''}`});
     if(cv.length)o.push('',...cv);
@@ -2391,7 +2391,7 @@ const SHEETS={
   sys(i){
     i=+i;const s=S.systems[i];if(!s)return null;const man=s.type==='manual',ks=watered().filter(k=>!isIn(k)||IN_OK(s.type)),drawn=S.zones.some(z=>(z.icells||[]).some(v=>v===i+1)),hidIn=watered().some(k=>isIn(k))&&!IN_OK(s.type);
     const n=(k,l,at)=>field(l,numInp('sy_'+k,s[k],`data-sys="${i}:${k}" ${at}`),'sy_'+k),sel=(k,l,o)=>field(l,`<select id="sy_${k}" data-sys="${i}:${k}">${o.map(([v,t])=>`<option value="${v}"${s[k]===v?' selected':''}>${t}</option>`).join('')}</select>`,'sy_'+k);
-    return [`${SYS_EMOJI[s.type]} ${esc(s.name||IRR_NAMES[s.type])}`,`<div class="row">${sel('type','Art',SYS_TYPES.map(t=>[t,IRR_NAMES[t]]))}${field('Name',inp('sy_name',s.name,`type="text" maxlength="40" data-sys="${i}:name" placeholder="${IRR_NAMES[s.type]}"`),'sy_name')}</div>
+    return [`${SYS_EMOJI[s.type]} ${esc(s.name||IRR_NAMES[s.type])}`,`<div class="row">${sel('type','Art',SYS_TYPES.map(t=>[t,IRR_NAMES[t]]))}${field('Name',inp('sy_name',I18N.tr(s.name||''),`type="text" maxlength="40" data-sys="${i}:name" placeholder="${IRR_NAMES[s.type]}"`),'sy_name')}</div>
     ${man?'':`<div class="row" style="margin-top:10px">${field('Modell (optional)',inp('sy_model',s.model||'',`type="text" maxlength="40" data-sys="${i}:model" placeholder="z. B. MD40"`),'sy_model')}${isSpray(s.type)?n('reach','Reichweite aller Regner (m)','min="1" max="30" step="0.5" placeholder="'+REACH[s.type]+'"'):''}</div>${isSpray(s.type)?`<div class="row" style="margin-top:10px">${n('count','Wie viele Regner?','min="1" max="60" placeholder="Anzahl"')}</div>${!s.count&&(s.zones||[]).some(k=>kk(k).startsWith('lawn'))?'<p class="hint" style="margin-top:4px">Diese Anlage giesst Rasen: Wie viele Regner hat sie?</p>':''}`:''}`}
     ${man?'':`<h3>Wo steht sie im Plan?</h3>${(()=>{const n=S.zones.reduce((x,z)=>x+(z.heads||[]).filter(h=>h.s===i+1).length,0);return n?`<p class="hint" style="margin-top:0">${n} Regner im Plan gesetzt:</p>${headsOf(i+1).map(x=>card({e:'📍',tone:'sky',title:'Regner '+esc(headTag(x.zi,x.j)),line:headText(x.zi,x.j).split(' · ').slice(1).join(' · ')+(multi()?' · '+esc(zName(x.zi)):''),act:'headOpen',val:x.zi+'|'+x.j})).join('')}<p class="hint">${btn('Alle Regner entfernen','headsClear',i,'link danger')}</p>`:''})()}${pickRow(false,'sysDraw',i,'🗺️',drawn?'Im Plan bearbeiten':'Im Plan einzeichnen',isSpray(s.type)?'Regner setzen, die App zeigt die Reichweite':'Fläche markieren, die der Schlauch nass macht')}`}
     <h3>Welche Bereiche giesst sie?</h3>${drawn?`<p class="hint">Im Plan eingezeichnet: ${servesText(s,i)}.</p>`:ks.length?`${multi()?'<p class="hint" style="margin-top:0">Eine Bewässerung kann Bereiche in mehreren Zonen giessen.</p>':''}<div class="chips">${ks.map(k=>chip((s.zones||[]).includes(k),'sysZone',i+':'+k,ZONE_EMOJI[kk(k)][0]+' '+kName(k))).join('')}</div>`:'<p class="hint">Lege zuerst einen Bereich an.</p>'}${hidIn?'<p class="hint">Im Haus gehen nur Tropfbewässerung oder von Hand.</p>':''}
@@ -2470,7 +2470,7 @@ async function useMaterial(mat,label,kind){
   if(canAI()){setBusy('Wird ausgewertet … Das kann bis zu einer Minute dauern.');try{n=await(kind==='irr'?aiIrr:aiExtract)(mat.blobs,mat.text)}catch(e){n=null}}
   if(kind==='irr'){
     if(!n||!Array.isArray(n.systems)||!n.systems.length){const l=sysFromLegacy(parseText(mat.text).irr);n=l?{systems:[l],grid:null}:null}
-    if(n){const c=applyIrr(n);if(img)setImg(img);closeSheet();tab='zonen';view='main';render(true);toast(c?c+(c===1?' Bewässerung':' Bewässerungen')+' hinzugefügt. Bitte prüfen.':'Es sind höchstens 9 Bewässerungen möglich.');return}
+    if(n){const c=applyIrr(n);if(img)setImg(img);closeSheet();tab='zonen';view='main';render(true);toast(c?c+(c===1?' Bewässerung':' Bewässerungen')+' hinzugefügt. Bitte prüfen.':'Darin war keine Bewässerung erkennbar.');return}
     if(img){setImg(img);tplOn=true;openPlan(activeSystems().length?'i':'z');toast('Zeichne die Bewässerung auf deinem Bild nach.')}else toast('Darin war keine Bewässerung zu erkennen.');
     return;
   }
@@ -2589,7 +2589,6 @@ function setZones(n,inside,names){
   remapZones(map);S.zones=nz;S.zi=0;normalizeState();
 }
 function addSystem(type,zones){
-  if(S.systems.length>=9){toast('Es sind höchstens 9 Bewässerungen möglich.');return -1}
   if(!S.hasIrr)S.hasIrr=true;
   S.systems.push(normSys({name:IRR_NAMES[type]==='Von Hand'?'Von Hand':type==='mobile'?'Regner':IRR_NAMES[type],type,zones}));save();return S.systems.length-1;
 }
@@ -2972,7 +2971,7 @@ document.addEventListener('change',e=>{if(e.target&&e.target.dataset&&e.target.d
   if(d.zb){const v=zbSet(t);if(v===false)toast(`Bitte einen Wert zwischen ${t.min} und ${t.max} eintragen.`);return}
   if(d.sys){
     const [i,k]=d.sys.split(':'),s=S.systems[+i];if(!s)return;
-    if(t.type==='number'){const v=t.value===''?null:clampN(t.value,+t.min,t.max?+t.max:1e5);if(t.value!==''&&v===null){toast(`Bitte einen Wert zwischen ${t.min} und ${t.max} eintragen.`);t.value=s[k]==null?'':s[k];return}s[k]=v;if(k==='reach'&&v){const z0=S.zi;let n=0;S.zones.forEach((Z,zi)=>{if(!(Z.heads||[]).some(h=>h.s===+i+1))return;S.zi=zi;geom();Z.heads.forEach(h=>{if(h.s!==+i+1)return;headCover(h);h.reach=v;n++;headCells(h).forEach(x=>{if(!S.icells[x])S.icells[x]=h.s})})});S.zi=z0;geom();if(n)toast('Reichweite '+fmtN(v)+' m für '+n+(n===1?' Regner':' Regner')+' übernommen')}}else s[k]=t.value;
+    if(t.type==='number'){const v=t.value===''?null:clampN(t.value,+t.min,t.max?+t.max:1e5);if(t.value!==''&&v===null){toast(`Bitte einen Wert zwischen ${t.min} und ${t.max} eintragen.`);t.value=s[k]==null?'':s[k];return}s[k]=v;if(k==='reach'&&v){const z0=S.zi;let n=0;S.zones.forEach((Z,zi)=>{if(!(Z.heads||[]).some(h=>h.s===+i+1))return;S.zi=zi;geom();Z.heads.forEach(h=>{if(h.s!==+i+1)return;headCover(h);h.reach=v;n++;headCells(h).forEach(x=>{if(!S.icells[x])S.icells[x]=h.s})})});S.zi=z0;geom();if(n)toast('Reichweite '+fmtN(v)+' m für '+n+(n===1?' Regner':' Regner')+' übernommen')}}else s[k]=k==='name'?I18N.de(t.value.trim()):t.value;
     save();render();if(['type','name','bucket','covered'].includes(k))drawSheet();
   }
 });
