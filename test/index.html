@@ -338,7 +338,7 @@ video { width: 100%; border-radius: 16px; background: #000; display: block; marg
 <nav class="tabbar" id="tabbar" aria-label="Bereiche" hidden><div></div></nav>
 <dialog class="sheet" id="sheet" aria-labelledby="sheetTitle"></dialog>
 <input type="file" id="fileIn" accept=".json,.pdf,.txt,image/*,application/pdf" aria-label="Datei wählen" hidden>
-<script src="i18n.js?v=62dabfa9"></script>
+<script src="i18n.js?v=424946bc"></script>
 <script>
 // Übersetzung: Die App ist auf Deutsch geschrieben. In anderen Sprachen übersetzt diese Schicht jeden angezeigten Text
 // anhand von i18n.js: Absätze mit Fettschrift als Ganzes, sonst Textknoten und Attribute. Schlüssel mit {*} sind Muster.
@@ -347,7 +347,7 @@ const I18N=(()=>{
   let L='de',ex=null,rx=[],rev=null,cache=new Map(),miss=null,busy=false;let keep=new Set();const done=new WeakSet();
   const rxe=s=>s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
   function setLang(l){L=(l!=='de'&&DATA[l])?l:'de';cache=new Map();ex=null;rx=[];rev=null;document.documentElement.lang=LOC[L].slice(0,2);if(L==='de')return;
-    ex=Object.create(null);rev=Object.create(null);const d=DATA[L];for(const k0 in d){const k=k0.replace(/-\{\*\}/g,'{*}'),to=d[k0].replace(/-\{\*\}/g,'{*}');if(k.includes('{*}')){const parts=k.split('{*}'),lit=parts.reduce((a,b)=>b.length>a.length?b:a,'');rx.push({re:new RegExp('^'+parts.map(rxe).join('([^·]+?)')+'$'),re2:new RegExp('^'+parts.map(rxe).join('([\\s\\S]+?)')+'$'),lit,len:parts.join('').length,to})}else{ex[k]=to;if(!(to in rev))rev[to]=k}}
+    ex=Object.create(null);rev=Object.create(null);const d=DATA[L];for(const k0 in d){const k=k0.replace(/-\{\*\}/g,'{*}'),to=d[k0].replace(/-\{\*\}/g,'{*}');if(k.includes('{*}')&&!/^<b>/.test(k)&&!/[A-Za-zÄÖÜäöüß]/.test(k.replace(/\{\*\}/g,'').replace(/<[^>]+>/g,'')))continue;if(k.includes('{*}')){const parts=k.split('{*}'),lit=parts.reduce((a,b)=>b.length>a.length?b:a,'');rx.push({re:new RegExp('^'+parts.map(rxe).join('([^·]+?)')+'$'),re2:new RegExp('^'+parts.map(rxe).join('([\\s\\S]+?)')+'$'),lit,len:parts.join('').length,to})}else{ex[k]=to;if(!(to in rev))rev[to]=k}}
     rx.sort((a,b)=>b.len-a.len||b.lit.length-a.lit.length)}
   const noW=y=>!/[A-Za-zÄÖÜäöüß]/.test(y.replace(/\b(?:mm|m²|m|km\/h|cm|l|h|A\d)\b|°C/g,''));
   const num=s=>L==='en'?s.replace(/(\d),(\d)/g,'$1.$2'):s;
@@ -355,9 +355,9 @@ const I18N=(()=>{
     if(keep.has(t))return t;let r=ex[t];if(r!=null)return r;
     const pat=loose=>{for(const p of rx){if(p.lit&&!t.includes(p.lit))continue;const g=(loose?p.re2:p.re).exec(t);if(g){const c=g.slice(1).map(x=>tr(x,depth+1));let i=0;return p.to.replace(/\{(\*|\d)\}/g,(_,k)=>k==='*'?c[i++]??'':c[+k-1]??'')}}return null};
     {const e=/^([\s\S]*?\D)(\s+[\d.,]+(?:\s*(?:m²|m|mm|l|°C|km\/h|Min\.|Std\.|%))?)$/.exec(t);if(e&&(ex[e[1]]!=null||keep.has(e[1])))return (keep.has(e[1])?e[1]:ex[e[1]])+e[2]}
+    r=pat(0);if(r!=null)return r;
     // Mehrere Sätze: jeden Satz einzeln, nur wenn alle bekannt sind
     if(depth<7&&/[.!?:)](?:<\/b>)? +(?:<b>\d|(?:<b>)?[A-ZÄÖÜ«„])/.test(t)){const a=t.split(/(?<=[.!?:)]|[.!?:)]<\/b>) +(?=<b>\d|(?:<b>)?[A-ZÄÖÜ«„])/);if(a.length>1){const o=[];let i=0;while(i<a.length){let hit=null,j=a.length;for(;j>i;j--){if(j-i===a.length)continue;const x=a.slice(i,j).join(' ');if(!/[A-Za-zÄÖÜäöüß]/.test(x.replace(/<[^>]+>/g,''))){hit=x;break}const y=look(x,depth+1);if(y!=null){hit=y;break}}if(hit==null)break;o.push(hit);i=j}if(i>=a.length)return o.join(' ')}}
-    r=pat(0);if(r!=null)return r;
     {const e=/^((?:[\p{Extended_Pictographic}\u2190-\u21FF\u2300-\u27BF\u2139]\uFE0F?\u200D?)+\s*)(\S[\s\S]*)$/u.exec(t);if(e){const x=look(e[2],depth+1);if(x!=null)return e[1]+x}}
     {const e=/^([\s\S]*?\S)(\s*(?:[\p{Extended_Pictographic}\u2190-\u21FF\u2300-\u27BF]\uFE0F?\u200D?)+)$/u.exec(t);if(e){const x=look(e[1],depth+1);if(x!=null)return x+e[2]}}
     {const e=/^([^():;·]+?) \(([^()]+)\)$/.exec(t);if(e){const x=look(e[1].trim(),depth+1)??(keep.has(e[1])?e[1]:(/^\d{0,2}[A-Z]$/.test(e[1])?e[1]:null));if(x!=null)return x+' ('+tr(e[2],depth+1)+')'}}
