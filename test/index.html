@@ -1789,11 +1789,10 @@ function vZones(){
   <div style="margin:4px 0 6px">${seg('zTab',[['b','Zonen'],['p','Pflanzen'+(pl.length+bpl.length?' ('+(pl.length+bpl.length)+')':'')],['w','Bewässerung']],zt)}</div>
   ${zt==='b'?zonesTop()+S.zones.map((Z,i)=>zoneBlock(i)).join(''):''}
   ${zt==='p'?(multi()?S.zones.map((Z,i)=>{const l=pl.filter(x=>x.i===i),b=bpl.filter(x=>x.i===i);return sec((Z.kind==='in'?'🪴 ':'')+esc(Z.name),l.length+b.length?l.length+b.length+'':'')+b.filter(x=>x.k.startsWith('lawn')).map(bCard).join('')+l.map(plCard).join('')+b.filter(x=>!x.k.startsWith('lawn')).map(bCard).join('')}).join(''):sec('Pflanzen',pl.length+bpl.length?pl.length+bpl.length+'':'')+bpl.filter(x=>x.k.startsWith('lawn')).map(bCard).join('')+pl.map(plCard).join('')+bpl.filter(x=>!x.k.startsWith('lawn')).map(bCard).join(''))
-    +card({e:'➕',tone:'rose',title:'Pflanze hinzufügen',line:'Aus der Liste wählen und im Plan setzen',act:'sheet',val:'addPlant'})
     +(pl.length?'':'<p class="hint" style="margin:8px 4px">Hier erscheinen alle Bäume, Hecken und Pflanzen, die du einträgst oder im Plan setzt.</p>'):''}
   ${zt==='w'?`${sec('Bewässerung',S.hasIrr&&S.systems.length?S.systems.length+'':'')}
   ${S.hasIrr?S.systems.map((s,i)=>card({e:SYS_EMOJI[s.type],tone:s.type==='drip'?'leaf':'sky',title:esc(s.name||IRR_NAMES[s.type])+(s.model?' · '+esc(s.model):''),line:servesText(s,i),act:'sheet',val:'sys:'+i})).join(''):''}
-  ${S.hasIrr&&S.systems.length?card({e:'➕',tone:'gray',title:'Bewässerung hinzufügen',line:'Eine Bewässerung kann Bereiche in mehreren Zonen giessen',act:'sheet',val:'sysNew'}):card({e:'🪣',tone:'sun',title:S.hasIrr===false?'Du giesst von Hand':'Wie giesst du?',line:'Regner oder Tropfschlauch hinzufügen',act:'sheet',val:'sysNew'})}
+  ${S.hasIrr&&S.systems.length?'':'<p class="hint" style="margin:8px 4px">'+(S.hasIrr===false?'Du giesst von Hand.':'Noch keine Bewässerung.')+' Bewässerungen setzt du im Plan der Zone.</p>'}
   ${off?card({e:'💦',tone:'gray',title:'Gespeicherte Bewässerung',line:S.systems.length+' vorhanden, zurzeit nicht verwendet',act:'irrOn'}):''}
   ${S.hasIrr&&S.systems.some(x=>x.type!=='manual')?sec('Eimertest pro Zone',S.zones.reduce((x,Z,zi)=>x+zoneSystems(zi).filter(n=>!zMeasured(S.systems[n],zi)).length,0)+' offen').replace('>0 offen<','>Alle gemessen<')+'<p class="hint" style="margin:0 4px 8px">Sekunden pro Hahn, Fläche und Dosentest pro Zone.</p>'+S.zones.map((Z,zi)=>zoneSystems(zi).map(n=>bucketCard(n,zi)).join('')).join(''):''}
 `:''}${ks.length?sec('Phasen')+vPhase():''}</div>`;
@@ -2032,7 +2031,7 @@ function render(top){I18N.keepNames(DEMO?[]:(S.zones||[]).map(z=>z.name));
   else if(tab==='heute'){
     if(!ready())h=vSetup();
     else{const R=recheck?null:todayResult();h=R?vResult(R):vCheck();fab=!!R&&!DEMO}
-  }else if(tab==='zonen'){h=vZones();fab=!DEMO}
+  }else if(tab==='zonen'){h=vZones()}
   else if(tab==='wetter')h=vWeather();else h=vMore();
   app.innerHTML=h;$('tabbar').hidden=!nav;$('fab').hidden=!fab;
   $('tabbar').firstElementChild.innerHTML=[['heute','today','Heute'],['zonen','map','Zonen'],['wetter','cloud','Wetter'],['mehr','dots','Mehr']].map(([k,i,l])=>`<button type="button" data-action="tab" data-value="${k}"${tab===k?' aria-current="page"':''}><span class="ic">${icon(i)}</span>${l}</button>`).join('');
