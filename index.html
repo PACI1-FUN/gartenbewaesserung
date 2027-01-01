@@ -2758,7 +2758,7 @@ document.addEventListener('change',e=>{
   if(d.wasg&&wiz){wiz.asg[d.wasg]=t.value;wiz.asgU[d.wasg]=1}
   if(d.rmname){const zi=kz(d.rmname),k=kk(d.rmname),Z=S.zones[zi],v=t.value.trim();if(Z&&v){Z.rooms[k]=v;save();refresh()}else t.value=(Z&&Z.rooms[k])||''}
   if(d.zn!=null){const Z=S.zones[+d.zn];if(Z){Z.name=t.value.trim()||Z.name;t.value=Z.name;save();refresh()}}
-  if(d.pots){S.zi=kz(d.pots);geom();const v=Math.round(clampN(t.value,1,500)||0);if(v){S.dims.pot={n:v};S.areas.pot=Math.round(v*POT*100)/100;S.areaOk.pot=true;save();refresh();toast(v+(v===1?' Topf':' Töpfe'))}else t.value=potsOf(d.pots)}
+  if(d.pots){S.zi=kz(d.pots);geom();const v=Math.round(clampN(t.value,1,500)||0);const pk=kk(d.pots);if(v){S.dims[pk]={n:v};S.areas[pk]=Math.round(v*POT*100)/100;S.areaOk[pk]=true;save();refresh();toast(v+(v===1?' Topf':' Töpfe'))}else t.value=potsOf(d.pots)}
   if(d.area){S.zi=kz(d.area);geom();const ak=kk(d.area),v=clampN(t.value,.1,10000);if(v&&ak==='lawnS'&&S.areas.lawn!=null&&!drawnAreas().lawn){const o=S.areas.lawn;S.areas.lawn=Math.max(1,Math.round((o-(v-num(S.areas.lawnS)))*10)/10);const pl=$('pg_lawn');if(pl)pl.value=S.areas.lawn;setTimeout(()=>toast('Rasen angepasst: '+m2(S.areas.lawn)),900)}if(v){S.areas[ak]=v;(S.areaOk=S.areaOk||{})[ak]=true;if(S.dims)delete S.dims[ak];save();if(view==='plan')planInfo();else refresh();const l=$('zLen'),w=$('zWid');if(l)l.value='';if(w)w.value='';if(view==='plan')toast('Angabe gespeichert: '+ZONES[ak].n.replace(' (Lavendel …)','')+' '+m2(v))}else t.value=S.areas[ak]!=null?Math.round(S.areas[ak]*10)/10:''}
   if(d.dim){
     const [key,f]=d.dim.split(':');S.zi=kz(key);geom();const k=kk(key),v=t.value===''?null:clampN(t.value,0.5,200);
