@@ -225,7 +225,7 @@ details.more summary::-webkit-details-marker { display: none; } details.more sum
 .sheet .is-off { opacity: .5; }
 .spinner { width: 18px; height: 18px; border-radius: 50%; border: 3px solid var(--line); border-top-color: var(--text); animation: spin .8s linear infinite; flex: none; }
 @keyframes spin { to { transform: rotate(360deg); } }
-.ckzone{margin-bottom:10px}.ckzone>.card{margin-bottom:0}.ckzone .fold-ic{display:inline-block;width:14px;color:var(--muted);font-size:13px;margin-right:4px}.ckzone .ckz-list{margin:8px 0 0 18px}.ckzone .ckz-list .card{margin-bottom:8px}
+.ckzone{margin-bottom:10px}.rarea{background:var(--card);border-radius:16px;box-shadow:var(--shadow);padding:6px 10px 2px;margin-bottom:8px}.rarea-h{display:flex;align-items:center;gap:10px;width:100%;background:none;border:0;padding:4px 0 6px;font:inherit;color:inherit;text-align:left;cursor:pointer}.rarea-h .tile{width:34px;height:34px;border-radius:11px;font-size:17px;display:grid;place-items:center;flex:none}.rarea-h b{flex:1;font-size:15px}.rarea-h small{color:var(--muted);font-weight:700}.rstep{display:flex;align-items:center;gap:10px;border-top:1px solid var(--line);padding:8px 0}.rstep .rst-t{flex:1;display:flex;flex-direction:column}.rstep b{font-size:14px}.rstep small{color:var(--muted);font-size:13px;font-weight:600}.rstep.is-done b{text-decoration:line-through;color:var(--muted)}.ckzone>.card{margin-bottom:0}.ckzone .fold-ic{display:inline-block;width:14px;color:var(--muted);font-size:13px;margin-right:4px}.ckzone .ckz-list{margin:8px 0 0 18px}.ckzone .ckz-list .card{margin-bottom:8px}
 .toast { pointer-events: none; position: fixed; z-index: 99; left: 50%; bottom: calc(var(--tabbar) + 24px); transform: translateX(-50%); width: max-content; max-width: min(300px, calc(100vw - 32px)); background: var(--text); color: var(--bg); border-radius: 16px; padding: 12px 18px; font-weight: 700; font-size: 14.5px; text-align: center; }
 .fine { text-align: center; color: var(--muted); font-size: 12.5px; padding: 22px 12px 0; }
 
@@ -379,7 +379,7 @@ const I18N=(()=>{
   function elem(e){
     for(const a of ATTR){if(!e.hasAttribute(a))continue;const k='__de_'+a,v=e.getAttribute(a),d0=e[k]!=null&&v===e[k+'t']?e[k]:v,o=tr(d0);e[k]=d0;e[k+'t']=o;if(o!==v)e.setAttribute(a,o)}
     if(e.tagName==='OPTION'&&e.parentElement&&e.parentElement.tagName==='DATALIST'){const v=e.value,d0=e.__dev!=null&&v===e.__devt?e.__dev:v,o=tr(d0,0,true);e.__dev=d0;e.__devt=o;if(o!==v)e.value=o}
-    if(!done.has(e)&&rich(e)){const h=e.innerHTML.replace(/\s+/g,' ').trim(),o=tr(h);if(o!==h){done.add(e);e.innerHTML=o}}}
+    if(!done.has(e)&&rich(e)){const h=e.innerHTML.replace(/\s+/g,' ').trim();let o=cache.get('\u0001'+h);if(o===undefined){o=look(h,1);o=o==null?null:num(o);cache.set('\u0001'+h,o);if(o==null&&miss)miss.add(h)}if(o!=null&&o!==h){done.add(e);e.innerHTML=o}}}
   function node(n){if(L==='de')return;if(n.nodeType===3)return text(n);if(n.nodeType!==1||skipA(n))return;
     elem(n);n.querySelectorAll('*').forEach(e=>{if(!skipA(e))elem(e)});
     const w=document.createTreeWalker(n,NodeFilter.SHOW_TEXT);let x;while((x=w.nextNode()))text(x)}
@@ -683,7 +683,7 @@ function compute(inp){
     const dom=g.reduce((x,y)=>y.a>x.a?y:x);
     g.forEach(e=>{e.z.runs=e.z.runs||{};e.z.runs[i]=dom.mins;if(e.z.idx===i){e.z.run=dom.mins;e.z.dom=e===dom}});
     const more=new Set(g.map(e=>e.z.k)).size>1||g.some(e=>e.z.parts);
-    tasks.push({key:'s:'+i,title:dom.sy.name||IRR_NAMES[dom.sy.type],line:fmtMin(dom.mins)+' laufen lassen'+(dom.z.parts?' · '+kName(dom.z.k)+' '+Math.round(dom.a)+' m²':''),emoji:SYS_EMOJI[dom.sy.type],tone:dom.sy.type==='drip'?'leaf':'sky',zone:dom.z.k});
+    tasks.push({key:'s:'+i,title:dom.sy.name||IRR_NAMES[dom.sy.type],line:fmtMin(dom.mins)+' laufen lassen'+(dom.z.parts?' · '+kName(dom.z.k)+' '+Math.round(dom.a)+' m²':''),emoji:SYS_EMOJI[dom.sy.type],tone:dom.sy.type==='drip'?'leaf':'sky',zone:dom.z.k,sys:i,mins:dom.mins});
   });
   // Im Betrieb: Was die Bewässerung nicht schafft, wird als eigene Aufgabe angezeigt
   zr.forEach(z=>{if(z.status!=='go'||!z.mins||!z.run)return;
@@ -1606,6 +1606,32 @@ const ckDays=()=>S.ckPlan&&Array.isArray(S.ckPlan.days)&&S.ckPlan.days.length?S.
 const ckTime=()=>(S.ckPlan&&S.ckPlan.time)||'07:00';
 const ckPlanText=()=>{const d=ckDays();return (d.length===7?'Jeden Tag':[1,2,3,4,5,6,0].filter(x=>d.includes(x)).map(x=>WD[x]).join(', '))+' um '+ckTime()+' Uhr'};
 function ckNext(){const d=ckDays(),t=nowD();for(let i=1;i<=7;i++){const x=new Date(t);x.setDate(t.getDate()+i);if(d.includes(x.getDay()))return i===1?'morgen':WDL[x.getDay()]}return 'morgen'}
+// «Heute» nach Zonen: je Zone, was zu giessen ist (Schritte je Bereich) und was warten kann
+let resOpen={};
+const sysLabel=(i,zi)=>{const sy=S.systems[i]||{},tags=(S.zones[zi].heads||[]).map((h,j)=>h.s===i+1?headTag(zi,j):null).filter(Boolean);return esc(sy.name||IRR_NAMES[sy.type]||'Bewässerung')+(tags.length?' '+tags.map(esc).join(' + '):'')};
+function resSteps(R,zi){const T=R.T,seen=new Set(),out=[];
+  R.zr.filter(z=>z.zi===zi&&z.status==='go').forEach(z=>{const st=[];
+    const idxs=z.parts?z.parts.map(p=>p.idx):z.mins&&z.idx>=0?[z.idx]:[];
+    idxs.forEach(i=>{const t=R.tasks.find(x=>x.key==='s:'+i);if(!t)return;const m=(z.runs||{})[i]||t.mins,cov=z.parts?(z.parts.find(p=>p.idx===i)||{}).share:z.cover;
+      if(seen.has(t.key))st.push({info:true,t:'Läuft mit «'+sysLabel(i,zi)+'» mit',l:'Strang '+(i+1)+' · gleiche '+fmtMin(m)+', nichts extra'});
+      else{seen.add(t.key);st.push({key:t.key,t:'«'+sysLabel(i,zi)+'» laufen lassen',l:'Strang '+(i+1)+' · '+fmtMin(m)+(cov!=null&&cov<.995?' · deckt '+Math.round(cov*100)+' % ab':'')+(R.heat?' · 5–7 Uhr':'')})}});
+    const x=R.tasks.find(t=>t.key==='x:'+z.k);if(x)st.push({key:x.key,t:'Rest von Hand giessen',l:x.line.replace(/ · von Hand /,' · ')});
+    const h=R.tasks.find(t=>t.key==='z:'+z.k);if(h)st.push({key:h.key,t:'Von Hand giessen',l:h.line.replace(/^Von Hand · /,'')});
+    if(!st.length)st.push({info:true,t:zoneAct(z),l:''});
+    out.push({z,st})});
+  return out}
+function resZones(R){const T=R.T,zs=S.zones.map((Z,zi)=>zi).filter(zi=>R.zr.some(z=>z.zi===zi));if(!zs.length)return '';
+  const one=zs.length===1;
+  const stepHTML=s=>`<div class="rstep ${s.key?(T.done[s.key]?'is-done':'is-due'):''}"><span class="rst-t"><b>${s.t}</b>${s.l?`<small>${s.l}${s.key&&T.done[s.key]?' · erledigt um '+T.done[s.key]:''}</small>`:''}</span>${s.key?`<button type="button" class="check" data-action="task" data-value="${esc(s.key)}" aria-pressed="${!!T.done[s.key]}" aria-label="${esc(s.t.replace(/<[^>]+>/g,''))} erledigt">${icon('check')}</button>`:''}</div>`;
+  const body=zs.map(zi=>{const Z=S.zones[zi],steps=resSteps(R,zi),wait=R.zr.filter(z=>z.zi===zi&&z.status!=='go'),keys=[...new Set(steps.flatMap(a=>a.st.filter(s=>s.key).map(s=>s.key)))],nd=keys.filter(k=>T.done[k]).length,all=keys.length&&nd===keys.length;
+    const open=resOpen[zi]!=null?resOpen[zi]:one;
+    const line=!steps.length?'Heute nichts zu tun':all?'Alles erledigt':(steps.length>3?steps.length+' Bereiche giessen':'Giessen: '+steps.map(a=>bName(zi,a.z.base)).join(', '))+(wait.length?' · '+wait.length+' '+(wait.length===1?'wartet':'warten'):'')+(nd?` · ${nd} von ${keys.length} erledigt`:'');
+    const head=card({e:Z.kind==='in'?'🪴':'🏡',tone:Z.kind==='in'?'peach':'sand',title:`<span class="fold-ic" aria-hidden="true">${open?'▾':'▸'}</span>`+esc(Z.name),line,act:'resFold',val:zi,st:all?'done':steps.length&&!all?'due':''}).replace(icon('next','chev'),'').replace('class="card ','class="card '+(all||!steps.length?'is-ok ':''));
+    const list=open?`<div class="ckz-list">${steps.length?'<p class="label" style="margin:2px 4px 6px">Giessen</p>'+steps.map(a=>`<div class="rarea"><button type="button" class="rarea-h" data-action="sheet" data-value="zone:${esc(a.z.k)}"><span class="tile t-${ZONE_EMOJI[a.z.base][1]}" aria-hidden="true">${ZONE_EMOJI[a.z.base][0]}</span><b>${bName(zi,a.z.base)}</b><small>${m2(a.z.area)}</small></button>${a.st.map(stepHTML).join('')}</div>`).join(''):''}${wait.length?'<p class="label" style="margin:10px 4px 6px">Kann warten</p>'+wait.map(z=>card({e:ZONE_EMOJI[z.base][0],tone:ZONE_EMOJI[z.base][1],title:bName(zi,z.base),line:z.status==='stop'?(R.frost?'Nicht giessen: Frostgefahr':'Nicht giessen: schon zu nass'):'Kein Wasser nötig · Check '+inDays(z.daysNext),act:'sheet',val:'zone:'+z.k})).join(''):''}</div>`:'';
+    return `<div class="ckzone">${head}${list}</div>`}).join('');
+  const sys=R.tasks.filter(t=>t.key.startsWith('s:'));
+  return sec('Deine Zonen heute',R.tasks.length?R.tasks.filter(t=>!T.done[t.key]).length+' offen':'')+body+(sys.length?fold('Für die Steuerung: Laufzeiten je Strang','<ul>'+sys.map(t=>`<li>Strang ${t.sys+1} ${esc(S.systems[t.sys].name||IRR_NAMES[S.systems[t.sys].type])} · ${fmtMin(t.mins)}</li>`).join('')+'</ul><p class="hint">Zum Einstellen der Zeitschaltuhr.</p>'):'');
+}
 function vResult(R){
   const T=R.T,done=R.tasks.filter(t=>T.done[t.key]),open=R.tasks.filter(t=>!T.done[t.key]),all=R.tasks.length>0&&!open.length;
   const next=Math.min(...R.zr.map(z=>z.daysNext)),n=streak(),mood=resultMood(R);
@@ -1617,10 +1643,8 @@ function vResult(R){
   if(R.heat&&hsub!=='heute')return `<div class="page">${startHead()}${testBar()}${demoBar()}${sub}${hsub==='plan'?vHeatPlan(R):vHeatCheck()}</div>`;
   return `<div class="page">${startHead()}${resumeCard()}${setupDoneCard()}${testBar()}${demoBar()}${DEMO?note('','<b>'+DEMO_SCS[demoSc].t+'.</b> '+DEMO_SCS[demoSc].desc):''}${impBar()}${sub}${top}
   ${R.alerts.length?`<div style="margin-top:12px">${R.alerts.map(a=>note(...a)).join('')}</div>`:''}
-  ${open.length?sec('Das ist heute zu tun',open.length+' offen')+open.map(taskCard).join(''):''}
-  ${done.length?sec('Erledigt',done.length+' von '+R.tasks.length)+done.map(taskCard).join(''):''}
+  ${resZones(R)}
   ${refineCards()}
-  ${zoneGroups(R.zr,'Deine Bereiche',z=>card({e:ZONE_EMOJI[z.base][0],tone:ZONE_EMOJI[z.base][1],title:bName(z.zi,z.base),line:(z.status==='go'?(rest.includes(z)?zoneAct(z):'Heute giessen · siehe oben'):z.status==='stop'?(R.frost?'Nicht giessen: Frostgefahr':'Nicht giessen: schon zu nass'):'Kein Wasser nötig · Check '+inDays(z.daysNext))+(sizeGuess(z.k)?' · Grösse prüfen':''),act:'sheet',val:'zone:'+z.k}))}
   ${R.tasks.length?'':`<p class="hint" style="margin:12px 4px 0">Nächster Check: ${ckNext()} um ${ckTime()} Uhr${next<=1&&ckNext()!=='morgen'?' (bei Hitze schon morgen prüfen)':''}.${n>1&&!DEMO?` 🔥 ${n} Tage in Folge dabei.`:''}</p>`}
   <div class="stack">${btn('Tagescheck ändern','sheet','ckPlan')}</div><p class="hint" style="text-align:center;margin:6px 4px 0"><span>${ckPlanText()}</span> · ${btn('Heutige Angaben korrigieren','recheck','','link')}</p>
   ${wk.length?sec('Dein Wochenplan')+wk.map(w=>card({e:'📅',tone:w.v==='passt'?'leaf':'sun',title:esc(w.s.name),line:w.v[0].toUpperCase()+w.v.slice(1),act:'sheet',val:'week:'+w.i})).join(''):''}
@@ -2592,6 +2616,7 @@ const actions={
     if(v==='zone'){for(const zi of Object.keys(g)){const e=$('mZ_'+zi);if(!e||e.value==='')continue;const x=clampN(e.value,0,60);if(x===null){bad();return}g[zi].filter(i=>hasMeter(i.k.slice(2))).forEach(i=>{c.m[i.k.slice(2)]={f:'',s:x,ok:true}});n++}}
     else for(const i of all){const k=i.k.slice(2),e=$('mA_'+k);if(!e||e.value==='')continue;const x=clampN(e.value,0,60);if(x===null){bad();return}c.m[k]={f:'',s:x,ok:true};n++}
     if(!n){toast('Bitte mindestens einen Wert eintragen.');return}afterItem();toast('Feuchtemesser übernommen')},
+  resFold(zi){const R=todayResult();const one=S.zones.filter((Z,i)=>R&&R.zr.some(z=>z.zi===i)).length===1;const cur=resOpen[zi]!=null?resOpen[zi]:one;resOpen[zi]=!cur;render()},
   ckFold(zi){const g=ckZones(checkItems())[zi]||[];const cur=ckOpen[zi]!=null?ckOpen[zi]:g.some(i=>!i.has);ckOpen[zi]=!cur;render()},
   zoneOk(zi){const c=checkDraft(),g=ckZones(checkItems())[zi]||[];const miss=g.find(i=>!i.has);if(miss){ckOpen[zi]=true;render();stepItem(miss.k);toast('Zuerst die fehlenden Bereiche angeben.');return}
     const all=g.every(i=>i.ok);g.forEach(i=>{const t=c.m[i.k.slice(2)];if(t){t.ok=!all;if(all)t.user=true}});save();render();if(!all)toast('«'+zName(+zi)+'»: alle Bereiche bestätigt')},
