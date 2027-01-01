@@ -2031,7 +2031,7 @@ function render(top){I18N.keepNames(DEMO?[]:(S.zones||[]).map(z=>z.name));
   else if(tab==='heute'){
     if(!ready())h=vSetup();
     else{const R=recheck?null:todayResult();h=R?vResult(R):vCheck();fab=!!R&&!DEMO}
-  }else if(tab==='zonen'){h=vZones()}
+  }else if(tab==='zonen'){h=vZones();fab=!DEMO}
   else if(tab==='wetter')h=vWeather();else h=vMore();
   app.innerHTML=h;$('tabbar').hidden=!nav;$('fab').hidden=!fab;
   $('tabbar').firstElementChild.innerHTML=[['heute','today','Heute'],['zonen','map','Zonen'],['wetter','cloud','Wetter'],['mehr','dots','Mehr']].map(([k,i,l])=>`<button type="button" data-action="tab" data-value="${k}"${tab===k?' aria-current="page"':''}><span class="ic">${icon(i)}</span>${l}</button>`).join('');
