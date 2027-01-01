@@ -355,9 +355,10 @@ const I18N=(()=>{
     r=pat(0);if(r!=null)return r;
     {const e=/^((?:[\p{Extended_Pictographic}\u2190-\u21FF\u2300-\u27BF\u2139]\uFE0F?\u200D?)+\s*)(\S[\s\S]*)$/u.exec(t);if(e){const x=look(e[2],depth+1);if(x!=null)return e[1]+x}}
     {const e=/^([\s\S]*?\S)(\s*(?:[\p{Extended_Pictographic}\u2190-\u21FF\u2300-\u27BF]\uFE0F?\u200D?)+)$/u.exec(t);if(e){const x=look(e[1],depth+1);if(x!=null)return x+e[2]}}
+    {const e=/^([^():;·]+?) \(([^()]+)\)$/.exec(t);if(e){const x=look(e[1].trim(),depth+1)??(keep.has(e[1])?e[1]:(/^[A-Z]$/.test(e[1])?e[1]:null));if(x!=null)return x+' ('+tr(e[2],depth+1)+')'}}
     // Zusammengesetzte Texte: zuerst nur, wenn jeder Teil bekannt ist, ganz aussen auch teilweise
     {const e=/^(·\s*)?([\s\S]*?[^\s·])(\s*·)?$/.exec(t);if(e&&(e[1]||e[3])){const x=look(e[2],depth+1);if(x!=null)return (e[1]||'')+x+(e[3]||'')}}
-    if(depth<4)for(const sep of [' · ',': ',', ',' – ']){if(t.includes(sep)){const a=t.split(sep),b=a.map(x=>{const y=x.trim();return noW(y)?x:look(y,depth+1)});if(b.every(x=>x!=null))return b.map((x,i)=>a[i].replace(a[i].trim(),x)).join(sep)}}
+    if(depth<7)for(const sep of [' · ',': ','; ',', ',' – ']){if(t.includes(sep)){const a=t.split(sep),b=a.map(x=>{const y=x.trim();return noW(y)?x:look(y,depth+1)});if(b.every(x=>x!=null))return b.map((x,i)=>a[i].replace(a[i].trim(),x)).join(sep)}}
     {const e=/^(\d+(?:[.,]\d+)?\s+)(\D[\s\S]*)$/.exec(t);if(e){const x=look(e[2],depth+1);if(x!=null)return e[1]+x}}
     {const e=/^([\s\S]*?\D)(\s+[\d.,]+(?:\s*(?:m²|m|mm|l|°C|km\/h|Min\.|Std\.|%))?)$/.exec(t);if(e){const x=look(e[1],depth+1);if(x!=null)return x+e[2]}}
     r=pat(1);if(r!=null)return r;
@@ -1608,13 +1609,13 @@ const ckPlanText=()=>{const d=ckDays();return (d.length===7?'Jeden Tag':[1,2,3,4
 function ckNext(){const d=ckDays(),t=nowD();for(let i=1;i<=7;i++){const x=new Date(t);x.setDate(t.getDate()+i);if(d.includes(x.getDay()))return i===1?'morgen':WDL[x.getDay()]}return 'morgen'}
 // «Heute» nach Zonen: je Zone, was zu giessen ist (Schritte je Bereich) und was warten kann
 let resOpen={};
-const sysLabel=(i,zi)=>{const sy=S.systems[i]||{},tags=(S.zones[zi].heads||[]).map((h,j)=>h.s===i+1?headTag(zi,j):null).filter(Boolean);return esc(sy.name||IRR_NAMES[sy.type]||'Bewässerung')+(tags.length?' '+tags.map(esc).join(' + '):'')};
+const sysLabel=(i,zi)=>{const sy=S.systems[i]||{},tags=(S.zones[zi].heads||[]).map((h,j)=>h.s===i+1?headTag(zi,j):null).filter(Boolean);return esc(sy.name||IRR_NAMES[sy.type]||'Bewässerung')+(tags.length?' ('+tags.map(esc).join(', ')+')':'')};
 function resSteps(R,zi){const T=R.T,seen=new Set(),out=[];
   R.zr.filter(z=>z.zi===zi&&z.status==='go').forEach(z=>{const st=[];
     const idxs=z.parts?z.parts.map(p=>p.idx):z.mins&&z.idx>=0?[z.idx]:[];
     idxs.forEach(i=>{const t=R.tasks.find(x=>x.key==='s:'+i);if(!t)return;const m=(z.runs||{})[i]||t.mins,cov=z.parts?(z.parts.find(p=>p.idx===i)||{}).share:z.cover;
-      if(seen.has(t.key))st.push({info:true,t:'Läuft mit «'+sysLabel(i,zi)+'» mit',l:'Strang '+(i+1)+' · gleiche '+fmtMin(m)+', nichts extra'});
-      else{seen.add(t.key);st.push({key:t.key,t:'«'+sysLabel(i,zi)+'» laufen lassen',l:'Strang '+(i+1)+' · '+fmtMin(m)+(cov!=null&&cov<.995?' · deckt '+Math.round(cov*100)+' % ab':'')+(R.heat?' · 5–7 Uhr':'')})}});
+      if(seen.has(t.key))st.push({info:true,t:'Läuft mit Strang '+(i+1)+' mit',l:sysLabel(i,zi)+' · gleiche '+fmtMin(m)+', nichts extra'});
+      else{seen.add(t.key);st.push({key:t.key,t:'Strang '+(i+1)+' laufen lassen',l:sysLabel(i,zi)+' · '+fmtMin(m)+(cov!=null&&cov<.995?' · deckt '+Math.round(cov*100)+' % ab':'')+(R.heat?' · 5–7 Uhr':'')})}});
     const x=R.tasks.find(t=>t.key==='x:'+z.k);if(x)st.push({key:x.key,t:'Rest von Hand giessen',l:x.line.replace(/ · von Hand /,' · ')});
     const h=R.tasks.find(t=>t.key==='z:'+z.k);if(h)st.push({key:h.key,t:'Von Hand giessen',l:h.line.replace(/^Von Hand · /,'')});
     if(!st.length)st.push({info:true,t:zoneAct(z),l:''});
@@ -1956,8 +1957,10 @@ function drawGrid(){
 function planInfo(){
   $('undoBtn').disabled=!UNDO.length;let o;
   if(planMode==='z')o=Object.entries(drawnAreas()).map(([k,v])=>`${ZONES[k].n.replace(' (Haus, Weg, Terrasse)','').replace(' (Lavendel …)','')} ${m2(v)}`);
-  else{const ca=geom().cellArea,c={};S.icells.forEach(s=>{if(s)c[s]=(c[s]||0)+ca});o=Object.entries(c).map(([k,v])=>`${(S.systems[k-1]||{}).name||'Nr. '+k} ${m2(v)}`);(S.zones[S.zi].heads||[]).forEach((h,j)=>o.push('Regner '+headText(S.zi,j).replace(/&amp;/g,'&')))}
-  $('areas').textContent=o.length?o.join(' · '):'Noch nichts eingezeichnet.';
+  else{const ca=geom().cellArea,c={};S.icells.forEach(s=>{if(s)c[s]=(c[s]||0)+ca});const hs=S.zones[S.zi].heads||[],ks=[...new Set([...Object.keys(c).map(Number),...hs.map(h=>h.s)])].sort((a,b)=>a-b);
+    // Zusammenstellung nach Strang: welche Regner hängen an welchem Strang
+    o=ks.map(k=>{const sy=S.systems[k-1]||{},hh=hs.map((h,j)=>h.s===k?j:-1).filter(j=>j>=0);return `Strang ${k} · ${sy.name||IRR_NAMES[sy.type]||'Nr. '+k}${c[k]?' '+m2(c[k]):''}${hh.length?': '+hh.map(j=>{const d=headText(S.zi,j).replace(/&amp;/g,'&').split(' · '),t=d.shift();return t+' ('+d.join(', ')+')'}).join('; '):''}`})}
+  $('areas').style.whiteSpace=planMode==='i'?'pre-line':'';$('areas').textContent=o.length?o.join(planMode==='i'?'\n':' · '):'Noch nichts eingezeichnet.';
   if(planMode==='z'){const ps=$('pgSum');if(ps)ps.innerHTML=planSum();const d=drawnAreas();Object.keys(ZONES).forEach(k=>{const e=$('pgd_'+k);if(e)e.textContent=d[k]?'Im Plan: '+m2(d[k]):'Noch nicht im Plan'})}
 }
 let lastTap=null,headMove=null,headDraft=null,zTab='b',painting=false,paintErase=false,ihead=false,treeD=4,CS=20;
