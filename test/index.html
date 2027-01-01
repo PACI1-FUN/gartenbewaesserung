@@ -2765,7 +2765,7 @@ const actions={
     S.plants=S.plants.filter(p=>!(p.z===k&&p.pot!=null));D.l.forEach((x,j)=>{if(x.p)S.plants.push({name:x.p,kind:'🪴',z:k,pot:j,isNew:false})});
     const on=D.l.filter(x=>x.irr).length,set=D.l.some(x=>x.irr!=null),sys=zoneSystems(zi).filter(n=>IN_OK(S.systems[n].type)||Z.kind!=='in');
     if(set&&sys.length){const s=S.systems[sys[0]];s.zones=s.zones||[];if(on&&!s.zones.includes(D.key))s.zones.push(D.key);if(!on)sys.forEach(n=>{S.systems[n].zones=(S.systems[n].zones||[]).filter(x=>x!==D.key)})}
-    potDraft=null;save();closeSheet();render();toast('Töpfe gespeichert');potBack(D.back,D.key)},
+    potDraft=null;save();closeSheet();if(D.back!=='w'&&view!=='wiz'){view='main';tab='zonen'}render(true);toast('Töpfe gespeichert')},
   roomsSave(){commitRooms(zrooms||[]);zrooms=null;closeSheet();render();loadWx();if(!nextStep(S.zi))toast('Zimmer gespeichert')},
   pcDraw(v){const [i,k]=v.split('|');S.zi=+i;geom();tool=k;plantDraft=null;closeSheet();openPlan('z');toast('Male «'+ZONES[k].n.replace(' (Lavendel …)','')+'» ins Raster.')},
   pcAck(v){const [i,a]=v.split('|'),Z=S.zones[+i];if(!Z)return;Z.ack[a]=true;save();refresh()},
