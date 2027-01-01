@@ -246,6 +246,7 @@ details.more summary::-webkit-details-marker { display: none; } details.more sum
 .fold { background: var(--card); border-radius: 16px; box-shadow: var(--shadow); padding: 0 16px; margin-top: 10px; }
 .sheet .fold { background: var(--chip); box-shadow: none; }
 .fold > summary { cursor: pointer; font-weight: 800; padding: 15px 0; } .fold > div { padding-bottom: 14px; font-size: 14.5px; }
+.runlist { list-style: none; padding: 0; margin: 0; } .runlist li { display: flex; align-items: center; gap: 6px; padding: 5px 0; border-bottom: 1px solid var(--line); } .runlist li span { flex: 1; } .runmv { width: 36px; height: 36px; border-radius: 18px; border: 0; background: var(--bg); color: var(--text); font: 800 16px Nunito, sans-serif; cursor: pointer; } .runmv:disabled { opacity: .3; cursor: default; }
 .fold ul, .fold ol { padding-left: 20px; margin: 4px 0 10px; } .fold h3 { font-size: 15px; margin: 8px 0 2px; }
 .days { background: var(--card); border-radius: 16px; box-shadow: var(--shadow); padding: 4px 16px; }
 .days div { display: grid; grid-template-columns: 1fr 34px 84px 66px; align-items: center; min-height: 46px; border-bottom: 1px solid var(--line); font-weight: 700; }
@@ -1608,7 +1609,10 @@ const ckTime=()=>(S.ckPlan&&S.ckPlan.time)||'07:00';
 const ckPlanText=()=>{const d=ckDays();return (d.length===7?'Jeden Tag':[1,2,3,4,5,6,0].filter(x=>d.includes(x)).map(x=>WD[x]).join(', '))+' um '+ckTime()+' Uhr'};
 function ckNext(){const d=ckDays(),t=nowD();for(let i=1;i<=7;i++){const x=new Date(t);x.setDate(t.getDate()+i);if(d.includes(x.getDay()))return i===1?'morgen':WDL[x.getDay()]}return 'morgen'}
 // «Heute» nach Zonen: je Zone, was zu giessen ist (Schritte je Bereich) und was warten kann
-let resOpen={};
+let resOpen={},runOpen=false;
+document.addEventListener('toggle',e=>{const d=e.target;if(d&&d.classList&&d.classList.contains('fold')&&d.querySelector('.runlist'))runOpen=d.open},true);
+// Reihenfolge der Stränge (S.runOrder = Strang-Indizes), sonst nach Strangnummer
+const runSort=a=>{const o=Array.isArray(S.runOrder)?S.runOrder:[],p=i=>{const x=o.indexOf(i);return x<0?1000+i:x};return [...a].sort((x,y)=>p(x.sys)-p(y.sys))};
 const sysLabel=(i,zi)=>{const sy=S.systems[i]||{},tags=(S.zones[zi].heads||[]).map((h,j)=>h.s===i+1?headTag(zi,j):null).filter(Boolean);return esc(sy.name||IRR_NAMES[sy.type]||'Bewässerung')+(tags.length?' ('+tags.map(esc).join(', ')+')':'')};
 function resSteps(R,zi){const T=R.T,seen=new Set(),out=[];
   R.zr.filter(z=>z.zi===zi&&z.status==='go').forEach(z=>{const st=[];
@@ -1627,11 +1631,12 @@ function resZones(R){const T=R.T,zs=S.zones.map((Z,zi)=>zi).filter(zi=>R.zr.some
   const body=zs.map(zi=>{const Z=S.zones[zi],steps=resSteps(R,zi),wait=R.zr.filter(z=>z.zi===zi&&z.status!=='go'),keys=[...new Set(steps.flatMap(a=>a.st.filter(s=>s.key).map(s=>s.key)))],nd=keys.filter(k=>T.done[k]).length,all=keys.length&&nd===keys.length;
     const open=resOpen[zi]!=null?resOpen[zi]:one;
     const line=!steps.length?'Heute nichts zu tun':all?'Alles erledigt':(steps.length>3?steps.length+' Bereiche giessen':'Giessen: '+steps.map(a=>bName(zi,a.z.base)).join(', '))+(wait.length?' · '+wait.length+' '+(wait.length===1?'wartet':'warten'):'')+(nd?` · ${nd} von ${keys.length} erledigt`:'');
-    const head=card({e:Z.kind==='in'?'🪴':'🏡',tone:Z.kind==='in'?'peach':'sand',title:`<span class="fold-ic" aria-hidden="true">${open?'▾':'▸'}</span>`+esc(Z.name),line,act:'resFold',val:zi,st:all?'done':steps.length&&!all?'due':''}).replace(icon('next','chev'),'').replace('class="card ','class="card '+(all||!steps.length?'is-ok ':''));
+    const head=card({e:Z.kind==='in'?'🪴':'🏡',tone:Z.kind==='in'?'peach':'sand',title:esc(Z.name),line,act:'resFold',val:zi,st:all?'done':steps.length&&!all?'due':''}).replace(icon('next','chev'),'').replace('class="card ','class="card '+(all||!steps.length?'is-ok ':''));
     const list=open?`<div class="ckz-list">${steps.length?'<p class="label" style="margin:2px 4px 6px">Giessen</p>'+steps.map(a=>`<div class="rarea"><button type="button" class="rarea-h" data-action="sheet" data-value="zone:${esc(a.z.k)}"><span class="tile t-${ZONE_EMOJI[a.z.base][1]}" aria-hidden="true">${ZONE_EMOJI[a.z.base][0]}</span><b>${bName(zi,a.z.base)}</b><small>${m2(a.z.area)}</small></button>${a.st.map(stepHTML).join('')}</div>`).join(''):''}${wait.length?'<p class="label" style="margin:10px 4px 6px">Kann warten</p>'+wait.map(z=>card({e:ZONE_EMOJI[z.base][0],tone:ZONE_EMOJI[z.base][1],title:bName(zi,z.base),line:z.status==='stop'?(R.frost?'Nicht giessen: Frostgefahr':'Nicht giessen: schon zu nass'):'Kein Wasser nötig · Check '+inDays(z.daysNext),act:'sheet',val:'zone:'+z.k})).join(''):''}</div>`:'';
     return `<div class="ckzone">${head}${list}</div>`}).join('');
-  const sys=R.tasks.filter(t=>t.key.startsWith('s:'));
-  return sec('Deine Zonen heute',R.tasks.length?R.tasks.filter(t=>!T.done[t.key]).length+' offen':'')+body+(sys.length?fold('Für die Steuerung: Laufzeiten je Strang','<ul>'+sys.map(t=>`<li>Strang ${t.sys+1} ${esc(S.systems[t.sys].name||IRR_NAMES[S.systems[t.sys].type])} · ${fmtMin(t.mins)}</li>`).join('')+'</ul><p class="hint">Zum Einstellen der Zeitschaltuhr.</p>'):'');
+  const sys=runSort(R.tasks.filter(t=>t.key.startsWith('s:')));
+  const mv=(i,d,on)=>`<button type="button" class="runmv" data-action="runMove" data-value="${i}|${d}" aria-label="${d<0?'Nach oben':'Nach unten'}"${on?'':' disabled'}>${d<0?'↑':'↓'}</button>`;
+  return sec('Deine Zonen heute',R.tasks.length?R.tasks.filter(t=>!T.done[t.key]).length+' offen':'')+body+(sys.length?fold('Für die Steuerung: Laufzeiten je Strang','<ul class="runlist">'+sys.map((t,n)=>`<li><span>Strang ${t.sys+1} ${esc(S.systems[t.sys].name||IRR_NAMES[S.systems[t.sys].type])} · ${fmtMin(t.mins)}</span>${sys.length>1?mv(t.sys,-1,n>0)+mv(t.sys,1,n<sys.length-1):''}</li>`).join('')+'</ul><p class="hint">'+(sys.length>1?'Mit ↑ ↓ legst du die Reihenfolge fest, wie an deiner Zeitschaltuhr. ':'')+'Zum Einstellen der Zeitschaltuhr.</p>',runOpen):'');
 }
 function vResult(R){
   const T=R.T,done=R.tasks.filter(t=>T.done[t.key]),open=R.tasks.filter(t=>!T.done[t.key]),all=R.tasks.length>0&&!open.length;
@@ -2624,6 +2629,7 @@ const actions={
     if(v==='zone'){for(const zi of Object.keys(g)){const e=$('mZ_'+zi);if(!e||e.value==='')continue;const x=clampN(e.value,0,60);if(x===null){bad();return}g[zi].filter(i=>hasMeter(i.k.slice(2))).forEach(i=>{c.m[i.k.slice(2)]={f:'',s:x,ok:true}});n++}}
     else for(const i of all){const k=i.k.slice(2),e=$('mA_'+k);if(!e||e.value==='')continue;const x=clampN(e.value,0,60);if(x===null){bad();return}c.m[k]={f:'',s:x,ok:true};n++}
     if(!n){toast('Bitte mindestens einen Wert eintragen.');return}afterItem();toast('Feuchtemesser übernommen')},
+  runMove(v){const [i,d]=v.split('|').map(Number),R=todayResult();if(!R)return;const a=runSort(R.tasks.filter(t=>t.key.startsWith('s:'))).map(t=>t.sys),j=a.indexOf(i),k=j+d;if(j<0||k<0||k>=a.length)return;[a[j],a[k]]=[a[k],a[j]];const rest=(Array.isArray(S.runOrder)?S.runOrder:[]).filter(x=>!a.includes(x));S.runOrder=[...a,...rest];runOpen=true;save();render()},
   resFold(zi){const R=todayResult();const one=S.zones.filter((Z,i)=>R&&R.zr.some(z=>z.zi===i)).length===1;const cur=resOpen[zi]!=null?resOpen[zi]:one;resOpen[zi]=!cur;render()},
   ckFold(zi){const g=ckZones(checkItems())[zi]||[];const cur=ckOpen[zi]!=null?ckOpen[zi]:g.some(i=>!i.has);ckOpen[zi]=!cur;render()},
   zoneOk(zi){const c=checkDraft(),g=ckZones(checkItems())[zi]||[];const miss=g.find(i=>!i.has);if(miss){ckOpen[zi]=true;render();stepItem(miss.k);toast('Zuerst die fehlenden Bereiche angeben.');return}
