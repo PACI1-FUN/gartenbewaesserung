@@ -247,6 +247,7 @@ details.more summary::-webkit-details-marker { display: none; } details.more sum
 .sheet .fold { background: var(--chip); box-shadow: none; }
 .fold > summary { cursor: pointer; font-weight: 800; padding: 15px 0; } .fold > div { padding-bottom: 14px; font-size: 14.5px; }
 .sw { display: inline-block; width: 11px; height: 11px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; }
+.rst-mv { display: flex; gap: 4px; margin-right: 6px; } .rst-mv .runmv { width: 32px; height: 32px; font-size: 14px; }
 .runlist { list-style: none; padding: 0; margin: 0; } .runlist li { display: flex; align-items: center; gap: 6px; padding: 5px 0; border-bottom: 1px solid var(--line); } .runlist li span { flex: 1; } .runmv { width: 36px; height: 36px; border-radius: 18px; border: 0; background: var(--bg); color: var(--text); font: 800 16px Nunito, sans-serif; cursor: pointer; } .runmv:disabled { opacity: .3; cursor: default; }
 .fold ul, .fold ol { padding-left: 20px; margin: 4px 0 10px; } .fold h3 { font-size: 15px; margin: 8px 0 2px; }
 .days { background: var(--card); border-radius: 16px; box-shadow: var(--shadow); padding: 4px 16px; }
@@ -1617,18 +1618,19 @@ const runSort=a=>{const o=Array.isArray(S.runOrder)?S.runOrder:[],p=i=>{const x=
 const sysLabel=(i,zi)=>{const sy=S.systems[i]||{},tags=(S.zones[zi].heads||[]).map((h,j)=>h.s===i+1?(h.n?'':i+1)+headTag(zi,j):null).filter(Boolean);return esc(sy.name||IRR_NAMES[sy.type]||'Bewässerung')+(tags.length?' ('+tags.map(esc).join(', ')+')':'')};
 function resSteps(R,zi){const T=R.T,seen=new Set(),out=[];
   R.zr.filter(z=>z.zi===zi&&z.status==='go').forEach(z=>{const st=[];
-    const idxs=z.parts?z.parts.map(p=>p.idx):z.mins&&z.idx>=0?[z.idx]:[];
+    const idxs=runSort((z.parts?z.parts.map(p=>p.idx):z.mins&&z.idx>=0?[z.idx]:[]).map(i=>({sys:i}))).map(x=>x.sys);
     idxs.forEach(i=>{const t=R.tasks.find(x=>x.key==='s:'+i);if(!t)return;const m=(z.runs||{})[i]||t.mins,cov=z.parts?(z.parts.find(p=>p.idx===i)||{}).share:z.cover;
       if(seen.has(t.key))st.push({info:true,t:'Läuft mit Strang '+(i+1)+' mit',l:sysLabel(i,zi)+' · gleiche '+fmtMin(m)+', nichts extra'});
-      else{seen.add(t.key);st.push({key:t.key,t:'Strang '+(i+1)+' laufen lassen',l:sysLabel(i,zi)+' · '+fmtMin(m)+(cov!=null&&cov<.995?' · deckt '+Math.round(cov*100)+' % ab':'')+(R.heat?' · 5–7 Uhr':'')})}});
+      else{seen.add(t.key);st.push({sys:i,key:t.key,t:'Strang '+(i+1)+' laufen lassen',l:sysLabel(i,zi)+' · '+fmtMin(m)+(cov!=null&&cov<.995?' · deckt '+Math.round(cov*100)+' % ab':'')+(R.heat?' · 5–7 Uhr':'')})}});
     const x=R.tasks.find(t=>t.key==='x:'+z.k);if(x)st.push({key:x.key,t:'Rest von Hand giessen',l:x.line.replace(/ · von Hand /,' · ')});
     const h=R.tasks.find(t=>t.key==='z:'+z.k);if(h)st.push({key:h.key,t:'Von Hand giessen',l:h.line.replace(/^Von Hand · /,'')});
     if(!st.length)st.push({info:true,t:zoneAct(z),l:''});
+    const sl=st.filter(x=>x.sys!=null);if(sl.length>1)sl.forEach((x,n)=>{x.up=n>0?sl[n-1].sys:null;x.dn=n<sl.length-1?sl[n+1].sys:null});
     out.push({z,st})});
   return out}
 function resZones(R){const T=R.T,zs=S.zones.map((Z,zi)=>zi).filter(zi=>R.zr.some(z=>z.zi===zi));if(!zs.length)return '';
   const one=zs.length===1;
-  const stepHTML=s=>`<div class="rstep ${s.key?(T.done[s.key]?'is-done':'is-due'):''}"><span class="rst-t"><b>${s.t}</b>${s.l?`<small>${s.l}${s.key&&T.done[s.key]?' · erledigt um '+T.done[s.key]:''}</small>`:''}</span>${s.key?`<button type="button" class="check" data-action="task" data-value="${esc(s.key)}" aria-pressed="${!!T.done[s.key]}" aria-label="${esc(s.t.replace(/<[^>]+>/g,''))} erledigt">${icon('check')}</button>`:''}</div>`;
+  const stepHTML=s=>`<div class="rstep ${s.key?(T.done[s.key]?'is-done':'is-due'):''}"><span class="rst-t"><b>${s.t}</b>${s.l?`<small>${s.l}${s.key&&T.done[s.key]?' · erledigt um '+T.done[s.key]:''}</small>`:''}</span>${s.up!==undefined?`<span class="rst-mv"><button type="button" class="runmv" data-action="runSwap" data-value="${s.sys}|${s.up}" aria-label="Nach oben"${s.up==null?' disabled':''}>↑</button><button type="button" class="runmv" data-action="runSwap" data-value="${s.sys}|${s.dn}" aria-label="Nach unten"${s.dn==null?' disabled':''}>↓</button></span>`:''}${s.key?`<button type="button" class="check" data-action="task" data-value="${esc(s.key)}" aria-pressed="${!!T.done[s.key]}" aria-label="${esc(s.t.replace(/<[^>]+>/g,''))} erledigt">${icon('check')}</button>`:''}</div>`;
   const body=zs.map(zi=>{const Z=S.zones[zi],steps=resSteps(R,zi),wait=R.zr.filter(z=>z.zi===zi&&z.status!=='go'),keys=[...new Set(steps.flatMap(a=>a.st.filter(s=>s.key).map(s=>s.key)))],nd=keys.filter(k=>T.done[k]).length,all=keys.length&&nd===keys.length;
     const open=resOpen[zi]!=null?resOpen[zi]:one;
     const line=!steps.length?'Heute nichts zu tun':all?'Alles erledigt':(steps.length>3?steps.length+' Bereiche giessen':'Giessen: '+steps.map(a=>bName(zi,a.z.base)).join(', '))+(wait.length?' · '+wait.length+' '+(wait.length===1?'wartet':'warten'):'')+(nd?` · ${nd} von ${keys.length} erledigt`:'');
@@ -2630,6 +2632,7 @@ const actions={
     if(v==='zone'){for(const zi of Object.keys(g)){const e=$('mZ_'+zi);if(!e||e.value==='')continue;const x=clampN(e.value,0,60);if(x===null){bad();return}g[zi].filter(i=>hasMeter(i.k.slice(2))).forEach(i=>{c.m[i.k.slice(2)]={f:'',s:x,ok:true}});n++}}
     else for(const i of all){const k=i.k.slice(2),e=$('mA_'+k);if(!e||e.value==='')continue;const x=clampN(e.value,0,60);if(x===null){bad();return}c.m[k]={f:'',s:x,ok:true};n++}
     if(!n){toast('Bitte mindestens einen Wert eintragen.');return}afterItem();toast('Feuchtemesser übernommen')},
+  runSwap(v){const [i,j]=v.split('|').map(Number);if(isNaN(i)||isNaN(j))return;const R=todayResult();if(!R)return;const a=runSort(R.tasks.filter(t=>t.key.startsWith('s:'))).map(t=>t.sys),x=a.indexOf(i),y=a.indexOf(j);if(x<0||y<0)return;[a[x],a[y]]=[a[y],a[x]];const rest=(Array.isArray(S.runOrder)?S.runOrder:[]).filter(q=>!a.includes(q));S.runOrder=[...a,...rest];save();render()},
   runMove(v){const [i,d]=v.split('|').map(Number),R=todayResult();if(!R)return;const a=runSort(R.tasks.filter(t=>t.key.startsWith('s:'))).map(t=>t.sys),j=a.indexOf(i),k=j+d;if(j<0||k<0||k>=a.length)return;[a[j],a[k]]=[a[k],a[j]];const rest=(Array.isArray(S.runOrder)?S.runOrder:[]).filter(x=>!a.includes(x));S.runOrder=[...a,...rest];runOpen=true;save();render()},
   resFold(zi){const R=todayResult();const one=S.zones.filter((Z,i)=>R&&R.zr.some(z=>z.zi===i)).length===1;const cur=resOpen[zi]!=null?resOpen[zi]:one;resOpen[zi]=!cur;render()},
   ckFold(zi){const g=ckZones(checkItems())[zi]||[];const cur=ckOpen[zi]!=null?ckOpen[zi]:g.some(i=>!i.has);ckOpen[zi]=!cur;render()},
