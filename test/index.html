@@ -353,12 +353,12 @@ const I18N=(()=>{
     const pat=loose=>{for(const p of rx){if(p.lit&&!t.includes(p.lit))continue;const g=(loose?p.re2:p.re).exec(t);if(g){const c=g.slice(1).map(x=>tr(x,depth+1));let i=0;return p.to.replace(/\{(\*|\d)\}/g,(_,k)=>k==='*'?c[i++]??'':c[+k-1]??'')}}return null};
     {const e=/^([\s\S]*?\D)(\s+[\d.,]+(?:\s*(?:m²|m|mm|l|°C|km\/h|Min\.|Std\.|%))?)$/.exec(t);if(e&&(ex[e[1]]!=null||keep.has(e[1])))return (keep.has(e[1])?e[1]:ex[e[1]])+e[2]}
     r=pat(0);if(r!=null)return r;
-    {const e=/^(\d+(?:[.,]\d+)?\s+)(\D[\s\S]*)$/.exec(t);if(e){const x=look(e[2],depth+1);if(x!=null)return e[1]+x}}
-    {const e=/^([\s\S]*?\D)(\s+[\d.,]+(?:\s*(?:m²|m|mm|l|°C|km\/h|Min\.|Std\.|%))?)$/.exec(t);if(e){const x=look(e[1],depth+1);if(x!=null)return x+e[2]}}
     {const e=/^((?:[\p{Extended_Pictographic}\u2190-\u21FF\u2300-\u27BF\u2139]\uFE0F?\u200D?)+\s*)(\S[\s\S]*)$/u.exec(t);if(e){const x=look(e[2],depth+1);if(x!=null)return e[1]+x}}
     {const e=/^([\s\S]*?\S)(\s*(?:[\p{Extended_Pictographic}\u2190-\u21FF\u2300-\u27BF]\uFE0F?\u200D?)+)$/u.exec(t);if(e){const x=look(e[1],depth+1);if(x!=null)return x+e[2]}}
     // Zusammengesetzte Texte: zuerst nur, wenn jeder Teil bekannt ist, ganz aussen auch teilweise
     if(depth<4)for(const sep of [' · ',': ',', ',' – ']){if(t.includes(sep)){const a=t.split(sep),b=a.map(x=>{const y=x.trim();return noW(y)?x:look(y,depth+1)});if(b.every(x=>x!=null))return b.map((x,i)=>a[i].replace(a[i].trim(),x)).join(sep)}}
+    {const e=/^(\d+(?:[.,]\d+)?\s+)(\D[\s\S]*)$/.exec(t);if(e){const x=look(e[2],depth+1);if(x!=null)return e[1]+x}}
+    {const e=/^([\s\S]*?\D)(\s+[\d.,]+(?:\s*(?:m²|m|mm|l|°C|km\/h|Min\.|Std\.|%))?)$/.exec(t);if(e){const x=look(e[1],depth+1);if(x!=null)return x+e[2]}}
     r=pat(1);if(r!=null)return r;
     if(!depth)for(const sep of [' · ',': ',', ']){if(t.includes(sep)){const a=t.split(sep),b=a.map(x=>tr(x,1));if(b.some((x,i)=>x!==a[i]))return b.join(sep)}}
     return null}
@@ -735,7 +735,7 @@ function zoneNotes(z){
     if(est)o.push(['','Die Laufzeit beruht auf einem Schätzwert für diese Bewässerung. Mit dem Eimertest wird sie genauer.']);
   }
   if(z.sy&&!z.assumed&&z.cover<.8)o.push(['warn',`Nur ${Math.round(z.cover*100)} % dieses Bereichs sind im Plan durch die Bewässerung abgedeckt. Giesse den Rest von Hand.`]);
-  if(z.parts)o.push(['','Diesen Bereich giessen mehrere Bewässerungen, jede mit eigener Laufzeit: '+z.parts.map(pt=>'Strang '+(pt.idx+1)+' '+esc(pt.sys.name||IRR_NAMES[pt.sys.type])+' '+Math.round(pt.share*100)+' %'+((z.runs||{})[pt.idx]?' · '+fmtMin(z.runs[pt.idx]):'')).join(' · ').replace(/\.?$/,'.')]);
+  if(z.parts)o.push(['','Diesen Bereich giessen mehrere Bewässerungen, jede mit eigener Laufzeit: '+z.parts.map(pt=>'Strang '+(pt.idx+1)+' '+esc(pt.sys.name||IRR_NAMES[pt.sys.type])+' '+Math.round(pt.share*100)+' %'+((z.runs||{})[pt.idx]?' · '+fmtMin(z.runs[pt.idx]):'')).join(' · ')]);
   if(z.need&&z.need.l.length&&Math.abs(z.need.f-1)>=.05)o.push(['','Wasserbedarf der Pflanzen berücksichtigt: '+z.need.l.map(([n,f])=>esc(n)+' '+needWord(f)).join(', ')+' → '+(z.need.f>1?'+':'')+Math.round((z.need.f-1)*100)+' % Verbrauch.']);
   z.warns.forEach(w=>o.push(['warn',w]));
   if(z.newPlants)o.push(['','Neu Gepflanztes hat flache Wurzeln: häufiger prüfen.']);
