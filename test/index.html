@@ -338,7 +338,7 @@ video { width: 100%; border-radius: 16px; background: #000; display: block; marg
 <nav class="tabbar" id="tabbar" aria-label="Bereiche" hidden><div></div></nav>
 <dialog class="sheet" id="sheet" aria-labelledby="sheetTitle"></dialog>
 <input type="file" id="fileIn" accept=".json,.pdf,.txt,image/*,application/pdf" aria-label="Datei wählen" hidden>
-<script src="i18n.js?v=1e085e94"></script>
+<script src="i18n.js?v=1c645856"></script>
 <script>
 // Übersetzung: Die App ist auf Deutsch geschrieben. In anderen Sprachen übersetzt diese Schicht jeden angezeigten Text
 // anhand von i18n.js: Absätze mit Fettschrift als Ganzes, sonst Textknoten und Attribute. Schlüssel mit {*} sind Muster.
@@ -2232,6 +2232,8 @@ const SHEETS={
     ${l.map((x,j)=>`<div class="card" style="display:block;padding:10px 12px;margin-bottom:8px"><label for="pt_${j}" style="font-weight:800">Topf ${j+1}</label><input id="pt_${j}" type="text" list="potDl" maxlength="40" autocomplete="off" data-potp="${j}" value="${esc(x.p)}" placeholder="z. B. Monstera" style="margin-top:6px">${sys.length?`<div class="chips" style="margin-top:8px">${chip(x.irr===true,'potIrr',j+'|1','💧 An der Bewässerung')}${chip(x.irr===false,'potIrr',j+'|0','🪣 Von Hand')}</div>`:''}</div>`).join('')}
     ${sys.length?'':'<p class="hint">Hier gibt es keine Bewässerung, alle Töpfe giesst du von Hand.</p>'}
     <div class="stack">${btn('Speichern','potsSave','','primary')}${btn('Abbrechen','potsX','','link')}</div>`]},
+  plHow(i){const zi=+i,Z=S.zones[zi],D=plantDraft;if(!Z||!D||!D.room)return null;const has=zoneSystems(zi).some(n=>IN_OK(S.systems[n].type));
+    return ['Wie wird «'+esc(D.name)+'» gegossen? 💧',`<p class="hint" style="margin-top:0">In «${esc(Z.rooms[D.room])}».</p>${pickRow(false,'plHow','0','🪣','Von Hand','Mit der Giesskanne')}${pickRow(false,'plHow','1','💧','Mit der Bewässerung',has?'Der Topf hängt an der Tropfbewässerung':'Noch keine Tropfbewässerung im Haus: du erfasst sie danach')}<div class="stack">${btn('Zurück','plHowBack','','link')}</div>`]},
   plRoom(i){const zi=+i,Z=S.zones[zi];if(!Z||Z.kind!=='in'||!plantDraft)return null;S.zi=zi;geom();const rs=Object.keys(Z.rooms||{}).filter(k=>Z.areas[k]);
     return ['In welchem Zimmer steht «'+esc(plantDraft.name)+'»? 🪴',`${rs.length?'<h3 style="margin-top:0">Bestehende Zimmer</h3>'+rs.map(k=>pickRow(false,'plRoomSet',k,'🪴',esc(Z.rooms[k]),withZone(zi,()=>{const n=potsOf(K(zi,k));return n+(n===1?' Topf':' Töpfe')}))).join(''):''}
     <h3>Neues Zimmer</h3><div class="chips" style="margin:4px 0 10px">${ROOMS.filter(n=>!rs.some(k=>Z.rooms[k]===n)).map(n=>chip(false,'plRoomNew',n,n)).join('')}</div>
@@ -2741,9 +2743,18 @@ const actions={
   roomDel(v){const [pre,i]=v.split('|'),l=pre==='w'?wiz.rooms:zrooms;l.splice(+i,1);pre==='w'?render():drawSheet()},
   potsOpen(v){const [pre,name]=v.split('|');const Z=S.zones[S.zi];if(pre==='w')commitRooms(wiz.rooms);else if(zrooms)commitRooms(zrooms);const k=Object.keys(Z.rooms||{}).find(x=>Z.rooms[x]===name);if(!k)return;potDraft=null;openSheet('pots',K(S.zi,k)+'|'+pre)},
   plPick(n){const t=$('plLibT');if(t){t.value=I18N.tr(n);t.dispatchEvent(new Event('input',{bubbles:true}))}plGroupList()},
-  plRoomSet(k){const D=plantDraft,Z=S.zones[S.zi];if(!D||!Z.rooms[k])return;S.plants.push({name:D.name,kind:D.kind==='🌳'?'🪴':D.kind,isNew:!!D.isNew,z:k,...(D.isNew?{newAt:todayStr()}:{})});plantDraft=null;save();closeSheet();render();toast('«'+D.name+'» steht jetzt in «'+Z.rooms[k]+'»')},
+  plRoomSet(k){const D=plantDraft,Z=S.zones[S.zi];if(!D||!Z.rooms[k])return;D.room=k;openSheet('plHow',String(S.zi))},
+  plHow(v){const D=plantDraft,zi=S.zi,Z=S.zones[zi];if(!D||!D.room)return;const k=D.room,key=K(zi,k),irr=v==='1';
+    // In einen freien Topf setzen, sonst einen Topf dazunehmen
+    const l=potList(key);let j=l.findIndex(x=>!x.p);if(j<0){l.push({p:'',irr:null});j=l.length-1}l[j]={p:D.name,irr};
+    const n=l.length;S.dims[k]={n,pots:l.map(x=>({p:x.p,irr:x.irr}))};S.areas[k]=Math.round(n*POT*100)/100;S.areaOk[k]=true;
+    S.plants.push({name:D.name,kind:D.kind==='🌳'?'🪴':D.kind,isNew:!!D.isNew,z:k,pot:j,...(D.isNew?{newAt:todayStr()}:{})});
+    const sys=zoneSystems(zi).filter(i=>IN_OK(S.systems[i].type));if(irr&&sys.length){const s=S.systems[sys[0]];s.zones=s.zones||[];if(!s.zones.includes(key))s.zones.push(key)}
+    plantDraft=null;save();closeSheet();render();toast('«'+D.name+'» steht jetzt in «'+Z.rooms[k]+'»'+(irr?' · an der Bewässerung':' · von Hand'));
+    if(irr&&!sys.length)openSheet('sysNew')},
   plRoomNew(n){const Z=S.zones[S.zi];n=(n||(($('plRoomIn')||{}).value||'')).trim();if(!n){toast('Bitte gib einen Namen ein.');return}let k=Object.keys(Z.rooms||{}).find(x=>Z.rooms[x]===n&&Z.areas[x]);
     if(!k){const l=roomsOf(S.zi);if(l.length>=12){toast('Es sind höchstens 12 Zimmer möglich.');return}l.push({name:n,n:1});commitRooms(l);k=Object.keys(Z.rooms).find(x=>Z.rooms[x]===n)}if(k)actions.plRoomSet(k)},
+  plHowBack(){openSheet('plRoom',String(S.zi))},
   plRoomBack(){openSheet('addPlant')},
   potsZ(key){potDraft=null;openSheet('pots',key+'|z')},
   potIrr(v){const [j,x]=v.split('|');potKeep();if(potDraft&&potDraft.l[+j])potDraft.l[+j].irr=x==='1';drawSheet()},
