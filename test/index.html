@@ -1262,7 +1262,7 @@ const seg=(act,opts,cur)=>`<div class="seg">${opts.map(([k,l])=>`<button type="b
 const chip=(on,act,val,label)=>`<button type="button" class="chip ${on?'on':''}" aria-pressed="${!!on}" data-action="${act}" data-value="${esc(val)}">${label}</button>`;
 const m2=v=>(v<1?String(Math.round(v*10)/10).replace('.',','):Math.round(v))+' m²';
 const numOf=id=>{const e=$(id);if(!e||e.value==='')return null;const v=parseFloat(e.value);return isFinite(v)?v:null};
-const mm=v=>String(v).replace('.',',')+' mm';
+const mm=v=>String(Math.round((+v||0)*10)/10).replace('.',',')+' mm';
 const nowD=()=>DEMO?demoDate():new Date();
 const ymd=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
 const todayStr=()=>ymd(nowD());
