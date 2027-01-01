@@ -2620,9 +2620,9 @@ const actions={
       closeSheet();const u=URL.createObjectURL(new Blob([ics],{type:'text/calendar'}));location.href=u;setTimeout(()=>URL.revokeObjectURL(u),60000);toast('Im Kalender mit «Hinzufügen» bestätigen.');return}
     const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([ics],{type:'text/calendar'}));a.download='tagescheck-garten.ics';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),5000);closeSheet();toast('Datei gesichert: Öffne sie, um die Erinnerung in deinen Kalender zu übernehmen.')},
   meterSet(v){S.meter=v==='1';if(S.meter){S.meterCfg=S.meterCfg||{mode:'all',zones:[],areas:[]};save();drawSheet();render();return}save();closeSheet();render();toast('Die App fragt weiter nach der Fingerprobe.')},
-  meterMode(v){const c=S.meterCfg;c.mode=v;if(v==='zone'&&!c.zones.length)c.zones=S.zones.map((Z,i)=>i);save();drawSheet();render()},
+  meterMode(v){const c=S.meterCfg=S.meterCfg||{mode:'all',zones:[],areas:[]};c.mode=v;if(v==='zone'&&!c.zones.length)c.zones=S.zones.map((Z,i)=>i);save();drawSheet();render()},
   meterZone(v){const c=S.meterCfg,z=+v;c.zones=c.zones.includes(z)?c.zones.filter(x=>x!==z):[...c.zones,z];save();drawSheet();render()},
-  meterArea(k){const c=S.meterCfg;c.areas=c.areas.includes(k)?c.areas.filter(x=>x!==k):[...c.areas,k];save();drawSheet();render()},
+  meterArea(k){const c=S.meterCfg=S.meterCfg||{mode:'all',zones:[],areas:[]};c.areas=c.areas.includes(k)?c.areas.filter(x=>x!==k):[...c.areas,k];save();drawSheet();render()},
   meterDone(){const c=meterCfg();if(c&&c.mode==='zone'&&!c.zones.length){toast('Wähle mindestens eine Zone.');return}if(c&&c.mode==='area'&&!c.areas.length){toast('Wähle mindestens einen Bereich.');return}closeSheet();render();toast('Im Tagescheck trägst du jetzt den Messwert ein.')},
   soilSet(v){const [k,f]=v.split(':');checkDraft().m[k]={f,s:'',ok:true};if(soilDone(k,f,''))return;afterItem()},
   sensSet(k){const v=clampN(($('sens')||{}).value,0,60);if(v===null){toast('Bitte einen Wert zwischen 0 und 60 % eintragen.');return}checkDraft().m[k]={f:'',s:v,ok:true};if(soilDone(k,'',v))return;afterItem()},
