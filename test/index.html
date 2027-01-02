@@ -338,7 +338,7 @@ video { width: 100%; border-radius: 16px; background: #000; display: block; marg
 <nav class="tabbar" id="tabbar" aria-label="Bereiche" hidden><div></div></nav>
 <dialog class="sheet" id="sheet" aria-labelledby="sheetTitle"></dialog>
 <input type="file" id="fileIn" accept=".json,.pdf,.txt,image/*,application/pdf" aria-label="Datei wählen" hidden>
-<script src="i18n.js?v=061f1444"></script>
+<script src="i18n.js?v=8e06e97d"></script>
 <script>
 // Übersetzung: Die App ist auf Deutsch geschrieben. In anderen Sprachen übersetzt diese Schicht jeden angezeigten Text
 // anhand von i18n.js: Absätze mit Fettschrift als Ganzes, sonst Textknoten und Attribute. Schlüssel mit {*} sind Muster.
@@ -1457,7 +1457,7 @@ function roomPicker(rooms,pre){
 }
 const roomsOf=i=>{const Z=S.zones[i];return Object.keys(Z.rooms||{}).filter(k=>Z.areas[k]).map(k=>({name:Z.rooms[k],n:(Z.dims[k]||{}).n||Math.max(1,Math.round(Z.areas[k]/POT))}))};
 // Zimmer der gewählten Zone übernehmen; nicht mehr genannte Zimmer werden entfernt
-function potKeep(){if(!potDraft)return;document.querySelectorAll('[data-potp]').forEach(e=>{const j=+e.dataset.potp;if(potDraft.l[j])potDraft.l[j].p=I18N.de(e.value.trim())})}
+function potKeep(){if(!potDraft)return;document.querySelectorAll('[data-potp]').forEach(e=>{const j=+e.dataset.potp;if(potDraft.l[j]){const v=I18N.de(e.value.trim());if(v!==potDraft.l[j].p){potDraft.l[j].p=v;const g=v?plibGroup(v):-1;if(g>=0)potDraft.l[j].g=g}}})}
 function potBack(b,key){if(b==='s')openSheet('rooms','');else if(b==='z')openSheet('zone',key)}
 function commitRooms(list){
   const Z=S.zones[S.zi],zi=S.zi,keep=new Set();
@@ -2229,7 +2229,7 @@ const SHEETS={
     return ['🪴 Töpfe in «'+esc(nm)+'»',`<p class="hint" style="margin-top:0">Was wächst in jedem Topf? Die App nimmt den Wasserbedarf der Pflanze.${sys.length?' Gib auch an, welche Töpfe an der Bewässerung hängen.':''}</p>
     ${sys.length?`<div class="chips" style="margin:0 0 10px">${chip(l.every(x=>x.irr===true),'potAll','1','Alle an der Bewässerung')}${chip(l.every(x=>x.irr===false),'potAll','0','Alle von Hand')}</div>`:''}
     <datalist id="potDl">${allPlants().map(x=>`<option value="${esc(x)}">`).join('')}</datalist>
-    ${l.map((x,j)=>`<div class="card" style="display:block;padding:10px 12px;margin-bottom:8px"><label for="pt_${j}" style="font-weight:800">Topf ${j+1}</label><input id="pt_${j}" type="text" list="potDl" maxlength="40" autocomplete="off" data-potp="${j}" value="${esc(x.p)}" placeholder="z. B. Monstera" style="margin-top:6px">${sys.length?`<div class="chips" style="margin-top:8px">${chip(x.irr===true,'potIrr',j+'|1','💧 An der Bewässerung')}${chip(x.irr===false,'potIrr',j+'|0','🪣 Von Hand')}</div>`:''}</div>`).join('')}
+    ${l.map((x,j)=>`<div class="card" style="display:block;padding:10px 12px;margin-bottom:8px"><label for="pt_${j}" style="font-weight:800">Topf ${j+1}</label><input id="pt_${j}" type="text" list="potDl" maxlength="40" autocomplete="off" data-potp="${j}" value="${esc(I18N.tr(x.p))}" placeholder="z. B. Monstera" style="margin-top:6px">${(()=>{const g=x.g!=null?x.g:(x.p?plibGroup(x.p):-1),L=g>=0?((plib()[g]||[])[2]||[]):[];return `<select data-potg="${j}" aria-label="Gruppe für Topf ${j+1}" style="margin-top:8px"><option value="">Gruppe wählen …</option>${PLIB.map((q,gi)=>`<option value="${gi}"${gi===g?' selected':''}>${q[0]} ${esc(q[1])}</option>`).join('')}</select>${L.length?`<div class="chips" style="margin-top:8px;flex-wrap:wrap;max-height:200px;overflow:auto">${L.map(n=>chip(x.p===n,'potPick',j+'|'+n,esc(n))).join('')}</div>`:''}`})()}${sys.length?`<div class="chips" style="margin-top:8px">${chip(x.irr===true,'potIrr',j+'|1','💧 An der Bewässerung')}${chip(x.irr===false,'potIrr',j+'|0','🪣 Von Hand')}</div>`:''}</div>`).join('')}
     ${sys.length?'':'<p class="hint">Hier gibt es keine Bewässerung, alle Töpfe giesst du von Hand.</p>'}
     <div class="stack">${btn('Speichern','potsSave','','primary')}${btn('Abbrechen','potsX','','link')}</div>`]},
   plHow(i){const zi=+i,Z=S.zones[zi],D=plantDraft;if(!Z||!D||!D.room)return null;const has=zoneSystems(zi).some(n=>IN_OK(S.systems[n].type));
@@ -2548,7 +2548,7 @@ const zoneSysB=zi=>S.zones[zi]&&S.zones[zi].kind==='in'?[]:zoneSystems(zi);
 const zoneSystems=zi=>S.systems.map((s,i)=>i).filter(i=>S.systems[i].type!=='manual'&&(S.systems[i].zones.some(k=>kz(k)===zi)||(S.zones[zi].icells||[]).includes(i+1)));
 function wizPlanNext(){closeSheet();if(!wiz)return;const zi=wiz.planZone!=null?wiz.planZone:S.zi,one=wiz.one;wiz.planZone=null;wiz.phase=null;wizAdvance();openSheet('zoneDone',zi+'|'+(one?1:0))}
 function wizEnter(){
-  if(wiz.part==='plants'){wiz.picks={};wiz.rooms=S.zones[S.zi].kind==='in'?roomsOf(S.zi):[];if(S.zones[S.zi].kind!=='in')Object.keys(S.areas).filter(k=>ZONES[k]&&!ZONES[k].room).forEach(k=>{wiz.picks[k]=k==='pot'?((S.dims.pot||{}).n||quickArea(k)):S.areas[k]})}
+  if(wiz.part==='plants'){wiz.picks={};wiz.rooms=S.zones[S.zi].kind==='in'?roomsOf(S.zi):[];if(S.zones[S.zi].kind!=='in'){const dr=drawnAreas();[...new Set([...Object.keys(S.areas),...Object.keys(dr)])].filter(k=>ZONES[k]&&!ZONES[k].room).forEach(k=>{wiz.picks[k]=k==='pot'?((S.dims.pot||{}).n||quickArea(k)):(S.areas[k]||Math.round(dr[k]||0)||quickArea(k))})}wiz.zi=S.zi;wiz.had=Object.keys(wiz.picks)}
   else wizIrrPrefill();
 }
 // Bewässerung der gewählten Zone übernehmen
@@ -2635,7 +2635,8 @@ const actions={
     if(wiz.step===1){setZones(wiz.n,wiz.inside,wiz.names);save();wiz.step=S.zones.some(z=>z.kind!=='in')?2:3;S.zi=0;geom();wiz.part='plants';wizEnter();render(true);return}
     if(wiz.step===2){locList=null;locMsg='';locQ='';wiz.step=3;S.zi=0;geom();wiz.part='plants';wizEnter();render(true);return}
     if(wiz.part==='plants'){
-      if(S.zones[S.zi].kind==='in')commitRooms(wiz.rooms);else{Object.keys(S.areas).filter(k=>ZONES[k]&&!ZONES[k].room&&wiz.picks[k]==null).forEach(k=>{delete S.areas[k];if(S.dims)delete S.dims[k];S.cells=S.cells.map(x=>x===k?'':x)});addZones(wiz.picks)}
+      if(wiz.zi!=null&&wiz.zi!==S.zi&&S.zones[wiz.zi]){S.zi=wiz.zi;geom()}
+      if(S.zones[S.zi].kind==='in')commitRooms(wiz.rooms);else{(wiz.had||[]).filter(k=>ZONES[k]&&!ZONES[k].room&&wiz.picks[k]==null).forEach(k=>{delete S.areas[k];if(S.dims)delete S.dims[k];S.cells=S.cells.map(x=>x===k?'':x)});addZones(wiz.picks)}
       if(wiz.allMap&&S.zones[S.zi].kind!=='in'&&applyAll(S.zi)){save();toast('Bewässerung wie in der ersten Zone übernommen');v='skip'}
       else{wiz.part='irr';wizEnter();render(true);return}}
     if(wiz.part==='irr'&&v!=='skip')wizCommitIrr();
@@ -2756,6 +2757,7 @@ const actions={
   plHowBack(){openSheet('plRoom',String(S.zi))},
   plRoomBack(){openSheet('addPlant')},
   potsZ(key){potDraft=null;openSheet('pots',key+'|z')},
+  potPick(v){const i=v.indexOf('|'),j=+v.slice(0,i),n=v.slice(i+1);potKeep();if(potDraft&&potDraft.l[j]){potDraft.l[j].p=n;potDraft.l[j].g=plibGroup(n)}drawSheet()},
   potIrr(v){const [j,x]=v.split('|');potKeep();if(potDraft&&potDraft.l[+j])potDraft.l[+j].irr=x==='1';drawSheet()},
   potAll(x){potKeep();if(potDraft)potDraft.l.forEach(p=>p.irr=x==='1');drawSheet()},
   potsX(){const b=potDraft&&potDraft.back,key=potDraft&&potDraft.key;potDraft=null;closeSheet();potBack(b,key)},
@@ -2944,7 +2946,7 @@ document.addEventListener('input',e=>{const d=e.target.dataset;if(d.zb){zbSet(e.
 // Gruppe gewählt: alle Pflanzen dieser Gruppe zum Antippen zeigen
 function plGroupList(){const g=$('plLibG'),box=$('plLibL');if(!g||!box)return;const gi=g.value===''?-1:+g.value,L=gi>=0?(plib()[gi]||[])[2]||[]:[],cur=(($('plLibT')||{}).value||'').trim();
   box.innerHTML=gi<0||!L.length?'':`<p class="label" style="margin:12px 4px 6px">${esc(PLIB[gi][0]+' '+PLIB[gi][1])}: ${L.length} Arten</p><div class="chips" style="flex-wrap:wrap;max-height:260px;overflow:auto">${L.map(n=>chip(I18N.de(cur)===n,'plPick',n,esc(n))).join('')}</div>`}
-document.addEventListener('change',e=>{if(e.target&&e.target.dataset&&e.target.dataset.plg)plGroupList();if(e.target&&e.target.dataset&&e.target.dataset.plw){const Z=S.zones[+e.target.value],inn=!!Z&&Z.kind==='in';['plOut','plOutB'].forEach(x=>{const el=$(x);if(el)el.hidden=inn});const b=$('plInB');if(b)b.hidden=!inn}
+document.addEventListener('change',e=>{if(e.target&&e.target.dataset&&e.target.dataset.potg!=null&&potDraft){potKeep();const j=+e.target.dataset.potg;if(potDraft.l[j])potDraft.l[j].g=e.target.value===''?-1:+e.target.value;drawSheet();return}if(e.target&&e.target.dataset&&e.target.dataset.plg)plGroupList();if(e.target&&e.target.dataset&&e.target.dataset.plw){const Z=S.zones[+e.target.value],inn=!!Z&&Z.kind==='in';['plOut','plOutB'].forEach(x=>{const el=$(x);if(el)el.hidden=inn});const b=$('plInB');if(b)b.hidden=!inn}
   const t=e.target,d=t.dataset;
   if(d.hdn&&headDraft)headDraft.n=t.value.trim();if(d.hdm&&headDraft)headDraft.model=t.value.trim();
   if(d.hdr&&headDraft){headDraft.reach=num(t.value)||null;headDraft.reachU=true}
