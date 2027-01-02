@@ -350,7 +350,7 @@ video { width: 100%; border-radius: 16px; background: #000; display: block; marg
 <nav class="tabbar" id="tabbar" aria-label="Bereiche" hidden><div></div></nav>
 <dialog class="sheet" id="sheet" aria-labelledby="sheetTitle"></dialog>
 <input type="file" id="fileIn" accept=".json,.pdf,.txt,image/*,application/pdf" aria-label="Datei wählen" hidden>
-<script src="i18n.js?v=da0f9ee1"></script>
+<script src="i18n.js?v=8767b639"></script>
 <script>
 // Übersetzung: Die App ist auf Deutsch geschrieben. In anderen Sprachen übersetzt diese Schicht jeden angezeigten Text
 // anhand von i18n.js: Absätze mit Fettschrift als Ganzes, sonst Textknoten und Attribute. Schlüssel mit {*} sind Muster.
@@ -1838,20 +1838,28 @@ const infoText=(i,k)=>{const Z=S.zones[i]||{},inf=(Z.info||{})[k]||{};if(inf.typ
   return [...c].map(([n,x])=>x>1?x+'× '+n:n).join(', ')};
 const servesText=(s,i)=>{const o=[];S.zones.forEach((Z,zi)=>withZone(zi,()=>{const ca=geom().cellArea,c={};S.cells.forEach((k,x)=>{if(k&&ZONES[k]&&ZONES[k].watered&&S.icells[x]===i+1)c[k]=(c[k]||0)+1});Object.entries(c).forEach(([k,n])=>o.push(kName(K(zi,k))+' '+m2(Math.round(n*ca))))}));
   if(o.length)return 'Im Plan: '+o.join(', ');const z=watered().filter(k=>zoneSys(k).idx===i);return z.length?z.map(kName).join(', '):'Noch keinem Bereich zugeordnet'};
-function zoneBlock(i){
+function zoneBlock(i,noHead){
   const Z=S.zones[i];
   return withZone(i,()=>{
     const a=areaOf(),ks=Object.keys(a).filter(k=>ZONES[k].watered),drawn=S.cells.some(Boolean),inside=inK(Z),R0=!multi()&&!recheck&&!DEMO?todayResult():null;
     const line=balK(S.zones[S.zi])?(S.zones[S.zi].roof?'Balkon / Terrasse · überdacht, ohne Regen':'Balkon / Terrasse · mit Regen und Wetter'):inside?'Im Haus · ohne Regen und Wetter':SOIL[S.garden.soil].n[0].toUpperCase()+SOIL[S.garden.soil].n.slice(1)+' · '+SUN[S.garden.sun]+(drawn?' · '+S.garden.w+' × '+S.garden.l+' m':'');
-    return `<div id="zb-${i}" style="scroll-margin-top:12px"></div>`+(multi()?sec((inside?'🪴 ':'')+esc(Z.name),ks.length?ks.length+(ks.length===1?' Bereich':' Bereiche'):''):sec('Bereiche',ks.length?ks.length+'':''))
+    return `<div id="zb-${i}" style="scroll-margin-top:12px"></div>`+(noHead?'':multi()?sec((inside?'🪴 ':'')+esc(Z.name),ks.length?ks.length+(ks.length===1?' Bereich':' Bereiche'):''):sec('Bereiche',ks.length?ks.length+'':''))
     +'' 
     +(drawn?`<div style="margin:8px 0"><button type="button" class="mini" data-action="planZ" data-value="${i}">${miniPlan()}<b>Plan ansehen und bearbeiten</b></button></div>`:'')
     +ks.map(k=>{const key=K(i,k),s=zoneSys(key).sys,zr=R0&&R0.zr.find(z=>z.k===key),st=zr?(zr.status==='go'?'heute giessen':zr.status==='stop'?'nicht giessen':'nächstes Mal '+inDays(zr.daysNext))+' · ':'';return card({e:ZONE_EMOJI[k][0],tone:ZONE_EMOJI[k][1],title:bName(i,k),line:(st?st.replace(/ · $/,'')[0].toUpperCase()+st.replace(/ · $/,'').slice(1)+' · ':'')+(infoText(i,k)?esc(infoText(i,k))+' · ':'')+sizeText(key),act:'sheet',val:'zone:'+key,st:zr&&zr.status==='go'?'due':''})}).join('')
 
-    +(needsIrr(i)?card({e:'💦',tone:'sky',title:'Wie giesst du hier?',line:'Nächster Schritt · Bewässerung angeben',act:'sheet',val:'irrAsk:'+i,st:'due'}):'')
+    +(needsIrr(i)?card({e:'💦',tone:'sky',title:noHead?'Wie giesst du in «'+esc(Z.name)+'»?':'Wie giesst du hier?',line:'Nächster Schritt · Bewässerung angeben',act:'sheet',val:'irrAsk:'+i,st:'due'}):'')
     +(planIssues(i).length?card({e:'🗺️',tone:'sun',title:'Plan prüfen',line:'Plan und Angaben passen noch nicht zusammen',act:'sheet',val:'planCheck:'+i,st:'due'}):'')
     +(drawn||inside||!ks.length?'':card({e:'✏️',tone:'gray',title:'Garten zeichnen',line:'Optional · Flächen aus deinem Plan',act:'planZ',val:i}));
   });
+}
+// Balkon / Terrasse und Im Haus: keine eigene Überschrift, ihre Plätze und Zimmer stehen gemeinsam unter «Bereiche»
+function zoneBlocks(){
+  if(!multi())return S.zones.map((Z,i)=>zoneBlock(i)).join('');
+  const ins=S.zones.map((Z,i)=>i).filter(i=>inK(S.zones[i]));if(!ins.length)return S.zones.map((Z,i)=>zoneBlock(i)).join('');
+  const n=ins.reduce((x,i)=>x+withZone(i,()=>{const a=areaOf();return Object.keys(a).filter(k=>ZONES[k].watered).length}),0);
+  let done=false;return S.zones.map((Z,i)=>{if(!inK(Z))return zoneBlock(i);if(done)return '';done=true;
+    return sec('Bereiche',n?n+(n===1?' Bereich':' Bereiche'):'')+ins.map(j=>zoneBlock(j,true)).join('')}).join('');
 }
 // Oben im Reiter Zonen: alle Zonen und schnell eine weitere anlegen
 function zonesTop(){
@@ -1908,7 +1916,7 @@ function vZones(){
   return `<div class="page">${head('Zonen',sub)}${testBar()}${demoBar()}${impBar()}
   <div id="zAng" style="scroll-margin-top:12px">${ks.length?sec('Deine Angaben'):''}</div>
   <div style="margin:4px 0 6px">${seg('zTab',[['b','Zonen'],['p','Pflanzen'+(pl.length+bpl.length?' ('+(pl.length+bpl.length)+')':'')],['w','Bewässerung']],zt)}</div>
-  ${zt==='b'?zonesTop()+S.zones.map((Z,i)=>zoneBlock(i)).join(''):''}
+  ${zt==='b'?zonesTop()+zoneBlocks():''}
   ${zt==='p'?(multi()?S.zones.map((Z,i)=>{const l=pl.filter(x=>x.i===i),b=bpl.filter(x=>x.i===i);return sec((inK(Z)?'🪴 ':'')+esc(Z.name),l.length+b.length?l.length+b.length+'':'')+b.filter(x=>x.k.startsWith('lawn')).map(bCard).join('')+l.map(plCard).join('')+b.filter(x=>!x.k.startsWith('lawn')).map(bCard).join('')}).join(''):sec('Pflanzen',pl.length+bpl.length?pl.length+bpl.length+'':'')+bpl.filter(x=>x.k.startsWith('lawn')).map(bCard).join('')+pl.map(plCard).join('')+bpl.filter(x=>!x.k.startsWith('lawn')).map(bCard).join(''))
     +(pl.length?'':'<p class="hint" style="margin:8px 4px">Hier erscheinen alle Bäume, Hecken und Pflanzen, die du einträgst oder im Plan setzt.</p>'):''}
   ${zt==='w'?`${sec('Bewässerung',S.hasIrr&&S.systems.length?S.systems.length+'':'')}
