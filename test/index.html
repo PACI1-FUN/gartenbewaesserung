@@ -353,7 +353,7 @@ video { width: 100%; border-radius: 16px; background: #000; display: block; marg
 <nav class="tabbar" id="tabbar" aria-label="Bereiche" hidden><div></div></nav>
 <dialog class="sheet" id="sheet" aria-labelledby="sheetTitle"></dialog>
 <input type="file" id="fileIn" accept=".json,.pdf,.txt,image/*,application/pdf" aria-label="Datei wählen" hidden>
-<script src="i18n.js?v=c8dfbce6"></script>
+<script src="i18n.js?v=85db281c"></script>
 <script>
 // Übersetzung: Die App ist auf Deutsch geschrieben. In anderen Sprachen übersetzt diese Schicht jeden angezeigten Text
 // anhand von i18n.js: Absätze mit Fettschrift als Ganzes, sonst Textknoten und Attribute. Schlüssel mit {*} sind Muster.
@@ -1689,6 +1689,10 @@ function gardenSnap(){
   const pl=S.zones.flatMap(z=>z.plants||[]);
   return {zones:S.zones.length,names:S.zones.map(z=>z.name).join(', '),bereiche:ks.length,area,week,plants:pl.length,neu:pl.filter(p=>p.isNew).length};
 }
+// Eine eben angelegte Zone ohne jede Angabe wieder entfernen (Abbruch)
+function dropEmptyZone(Z){const i=S.zones.indexOf(Z);if(i<0||S.zones.length<2)return false;
+  const has=Object.values(Z.areas||{}).some(v=>v>0)||Object.keys(Z.rooms||{}).length||(Z.cells||[]).some(Boolean)||(Z.plants||[]).length||(Z.heads||[]).length||S.systems.some(s=>(s.zones||[]).some(k=>kz(k)===i));
+  if(has)return false;const map=S.zones.map((x,j)=>j<i?j:j===i?-1:j-1);remapZones(map);S.zones.splice(i,1);S.zi=0;normalizeState();geom();save();return true}
 function startZoneFlow(i){S.zi=i;geom();wiz={step:3,part:firstPart(i),one:true,picks:{},rooms:[],sel:[],asg:{},asgU:{},n:0,inside:false,names:[]};wizEnter();closeSheet();view='wiz';render(true)}
 // Hitzetage: Untermenü in «Heute»
 let hsub='heute',hsym={};
@@ -2741,6 +2745,8 @@ const actions={
   wizAll(){wiz.all=!wiz.all;render()},
   wizBack(){
     if(wiz.step===1){actions.wizClose();return}
+    // Erster Schritt einer Zone: zurück heisst abbrechen, nie in eine andere Zone springen
+    if(wiz.step===3&&wiz.one&&wiz.part===firstPart(S.zi)){actions.wizClose();return}
     if(wiz.single){actions.wizClose();return}
     if(wiz.step===3){
       if(wiz.part==='ground'){wiz.part='size';render(true);return}
@@ -2753,7 +2759,8 @@ const actions={
     wiz.step--;render(true)},
   wizResume(){const W=wiz?{w:wiz,zi:S.zi,plan:WIZ0&&WIZ0.plan}:WIZ0;if(!W)return;wiz=W.w;S.zi=Math.min(W.zi||0,S.zones.length-1);geom();if(W.plan&&wiz.planZone!=null){openPlan(wiz.phase||'z');render(true)}else{if(W.plan){wiz.part=wiz.part||'ground'}view='wiz';render(true)}},
   wizDrop(){wiz=null;wizEnd();render(true);toast('Die Angaben bleiben, du kannst sie im Reiter Zonen ergänzen.')},
-  wizClose(){view='main';tab='heute';locList=null;locMsg='';render(true)},
+  wizClose(){const f=wiz&&wiz.fresh;if(f&&dropEmptyZone(f)){wiz=null;wizEnd();view='main';tab='zonen';render(true);toast('Abgebrochen: Die neue Zone ist nicht angelegt.');return}
+    view='main';tab='heute';locList=null;locMsg='';render(true)},
   wizPick(k){if(wiz.picks[k]!=null){if(k==='lawnS')lawnShift(wiz.picks,-num(wiz.picks[k]));delete wiz.picks[k]}else{wiz.picks[k]=k==='pot'?((S.dims.pot||{}).n||quickArea(k)):(S.areas[k]||quickArea(k));if(k==='lawnS')lawnShift(wiz.picks,num(wiz.picks[k]))}render()},
   wizStr(t){const inside=inK(S.zones[S.zi]);if(inside&&!IN_OK(t))return;const base='new:'+t;let c=base,n=1;while(wiz.sel.includes(c)){n++;c=base+':'+n}wiz.sel=wiz.sel.filter(x=>x!=='hand');wiz.sel.push(c);render()},
   wizInv(v){const k=v.split('|');const key=k.slice(0,-2).join('|'),ty=k[k.length-2],dd=+k[k.length-1];const inv=invOf(key);inv[ty]=Math.max(0,Math.min(60,(inv[ty]||0)+dd));if(!inv[ty]&&Object.keys(inv).length>1)delete inv[ty];else if(!inv[ty])inv[ty]=1;render()},
@@ -2953,7 +2960,7 @@ const actions={
     // Feuchtemesser je Zone: neue Aussenzone bekommt ebenfalls einen
     if(kind!=='in'&&S.meter&&S.meterCfg&&S.meterCfg.mode==='zone'&&!S.meterCfg.zones.includes(S.zi))S.meterCfg.zones.push(S.zi);
     normalizeState();save();render();zpicks={};zrooms=null;
-    startZoneFlow(S.zi);return;
+    startZoneFlow(S.zi);wiz.fresh=z;return;
     openSheet(kind!=='out'?'rooms':'zonesList',String(S.zi));
   },
   headOpen(v){const [zi,j]=v.split('|').map(Number),h=(S.zones[zi].heads||[])[j];if(!h)return;S.zi=zi;geom();closeSheet();openPlan('i');headDraft={j,r:h.r,c:h.c,sel:'s:'+(h.s-1),reach:h.reach||null,reachU:false,n:h.n||'',model:h.model||'',t:hType(h),tU:!!h.t,ang:h.ang||360,angU:!!h.ang,dir:h.dir||0};openSheet('headNew')},
