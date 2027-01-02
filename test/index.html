@@ -349,7 +349,7 @@ video { width: 100%; border-radius: 16px; background: #000; display: block; marg
 <nav class="tabbar" id="tabbar" aria-label="Bereiche" hidden><div></div></nav>
 <dialog class="sheet" id="sheet" aria-labelledby="sheetTitle"></dialog>
 <input type="file" id="fileIn" accept=".json,.pdf,.txt,image/*,application/pdf" aria-label="Datei wählen" hidden>
-<script src="i18n.js?v=e11efd92"></script>
+<script src="i18n.js?v=da0f9ee1"></script>
 <script>
 // Übersetzung: Die App ist auf Deutsch geschrieben. In anderen Sprachen übersetzt diese Schicht jeden angezeigten Text
 // anhand von i18n.js: Absätze mit Fettschrift als Ganzes, sonst Textknoten und Attribute. Schlüssel mit {*} sind Muster.
@@ -588,6 +588,7 @@ function normSys(o){
     zb:Object.fromEntries(Object.entries(o.zb&&typeof o.zb==='object'?o.zb:{}).filter(([k])=>/^\d{1,3}$/.test(k)).map(([k,v])=>[k,{bucket:clampN(t(v&&v.bucket),1,600),covered:clampN(t(v&&v.covered),1,5000),rate:clampN(t(v&&v.rate),.5,60)}])),
     // Inventar: welche Regnertypen wie oft an diesem Strang; Anteile, wenn mehrere Bewässerungen einen Bereich teilen
     ...(o.inv&&typeof o.inv==='object'?{inv:Object.fromEntries(Object.entries(o.inv).filter(([k,v])=>SYS_TYPES.includes(k)&&!['drip','micro','manual'].includes(k)&&clampN(v,1,60)).map(([k,v])=>[k,clampN(v,1,60)]))}:{}),
+    ...(o.invz&&typeof o.invz==='object'?{invz:Object.fromEntries(Object.entries(o.invz).filter(([z,v])=>/^\d{1,2}$/.test(z)&&v&&typeof v==='object').map(([z,v])=>[z,Object.fromEntries(Object.entries(v).filter(([k,c])=>SYS_TYPES.includes(k)&&!['drip','micro','manual'].includes(k)&&clampN(c,1,60)).map(([k,c])=>[k,clampN(c,1,60)]))]).filter(([,v])=>Object.keys(v).length))}:{}),
     ...(o.share&&typeof o.share==='object'?{share:Object.fromEntries(Object.entries(o.share).filter(([k,v])=>String(k).includes('~')&&clampN(v,1,100)).map(([k,v])=>[k,clampN(v,1,100)]))}:{})};
 }
 
@@ -1466,7 +1467,13 @@ const headText=(zi,j)=>{const h=S.zones[zi].heads[j],s=S.systems[h.s-1]||{},m=h.
 const hType=h=>h.t||(S.systems[h.s-1]||{}).type||'pop';
 const hReach=h=>{const s=S.systems[h.s-1]||{};return h.reach||(h.t&&h.t!==s.type?REACH[h.t]:s.reach||REACH[s.type])||5};
 // Nächster Regnertyp aus dem Inventar eines Strangs, der noch nicht so oft gesetzt ist wie erfasst
-const invNext=n=>{const s=S.systems[n];if(!s||!s.inv)return null;const e=Object.entries(s.inv).find(([t,c])=>S.zones.reduce((x,z)=>x+(z.heads||[]).filter(h=>h.s===n+1&&hType(h)===t).length,0)<c);return e?e[0]:null};
+// Inventar je Zone: was an diesem Strang in DIESER Zone hängt (ein Strang kann mehrere Zonen giessen)
+const zInv=(n,zi=S.zi)=>{const s=S.systems[n];const v=s&&s.invz&&s.invz[zi];return v&&Object.keys(v).length?v:null};
+const putZ=(n,t,zi=S.zi,skip=-1)=>((S.zones[zi]||{}).heads||[]).filter((h,j)=>h.s===n+1&&(!t||hType(h)===t)&&j!==skip).length;
+const zCount=(n,zi=S.zi)=>{const v=zInv(n,zi);return v?Object.values(v).reduce((a,b)=>a+b,0):0};
+// Stränge, die in dieser Zone etwas giessen (Bereich zugeordnet, Regner gesetzt oder Fläche gemalt)
+const zoneSysIdx=(zi=S.zi)=>{const Z=S.zones[zi]||{},o=S.systems.map((s,n)=>n).filter(n=>{const s=S.systems[n];return s&&((s.zones||[]).some(k=>kz(k)===zi)||(Z.heads||[]).some(h=>h.s===n+1)||(zi===S.zi?S.icells:Z.icells||[]).some(v=>v===n+1))});return o};
+const invNext=n=>{const v=zInv(n);if(!v)return null;const e=Object.entries(v).find(([t,c])=>putZ(n,t)<c);return e?e[0]:null};
 function headCells(h){const sq=hType(h)==='square';if(sq)return cellsAround(h.r,h.c,hReach(h),1);const l=cellsAround(h.r,h.c,hReach(h)),ang=h.ang||360;if(ang>=360)return l;const dir=h.dir||0;
   return l.filter(x=>{const dy=Math.floor(x/GC)-h.r,dx=x%GC-h.c;if(!dx&&!dy)return true;const a=Math.atan2(dx,-dy)*180/Math.PI,d=Math.abs(((a-dir+540)%360)-180);return d<=ang/2+12})}
 const DIRS=[[0,'↑'],[45,'↗'],[90,'→'],[135,'↘'],[180,'↓'],[225,'↙'],[270,'←'],[315,'↖']];
@@ -1482,10 +1489,13 @@ const ZDEF=[['Garten'],['Vor dem Haus','Hinter dem Haus'],['Vor dem Haus','Hinte
 const IRRQ=[['pop','💦','Versenkregner','Fest im Boden'],['square','💦','Viereckregner','Schwenkt hin und her'],['impulse','💦','Impulsregner','Dreht mit «Klack»'],['circle','💦','Kreisregner','Dreht rundum'],['sector','💦','Sektorenregner','Giesst eine Ecke'],['mobile','🌀','Anderer Regner','Am Schlauch'],['drip','🌿','Tropfschlauch','Direkt an den Pflanzen'],['micro','💧','Micro-Drip','Tropfer und Sprühdüsen'],['hand','🪣','Von Hand','Kanne oder Schlauch']];
 const chType=c=>c==='hand'?'manual':c.startsWith('new:')?c.slice(4).split(':')[0]:(S.systems[+c.slice(4)]||{}).type;
 const chName=c=>{if(c==='hand')return 'Von Hand';if(c.startsWith('new:')){const [t,n]=c.slice(4).split(':');return IRR_NAMES[t]+(n?' '+n:'')}return esc((S.systems[+c.slice(4)]||{}).name||'')};
+// Strangnummer wie im Plan: erfasste behalten ihre Nummer, neue kommen der Reihe nach dazu
+const chNo=c=>c.startsWith('sys:')?+c.slice(4)+1:c.startsWith('new:')?S.systems.length+wiz.sel.filter(x=>x.startsWith('new:')).indexOf(c)+1:0;
+const chLbl=c=>c==='hand'?'Von Hand':'Strang '+chNo(c)+' · '+chName(c);
 // Bereich → Liste der Bewässerungen (mehrere möglich); «Von Hand» steht allein
-const asgOf=k=>{const a=wiz.asg[k],l=(Array.isArray(a)?a:a?[a]:[]).filter(c=>c==='hand'||wiz.sel.includes(c));return l.length?l:[wizGuess(k)]};
+const asgOf=k=>{const a=wiz.asg[k],l=(Array.isArray(a)?a:a?[a]:[]).filter(c=>c==='hand'||wiz.sel.includes(c));if(l.length)return l;if(k.startsWith('lawn')){const sp=wiz.sel.filter(c=>c!=='hand'&&isSpray(chType(c)));if(sp.length)return sp}return [wizGuess(k)]};
 // Inventar eines Strangs im Assistenten: {Regnertyp: Anzahl}
-const invOf=c=>{wiz.inv=wiz.inv||{};if(!wiz.inv[c]){const ex=c.startsWith('sys:')?S.systems[+c.slice(4)]:null,t=chType(c);wiz.inv[c]=ex&&ex.inv&&Object.keys(ex.inv).length?{...ex.inv}:{[t]:(wiz.cnt&&wiz.cnt[c])||(ex&&ex.count)||1}}return wiz.inv[c]};
+const invOf=c=>{wiz.inv=wiz.inv||{};if(!wiz.inv[c]){const ex=c.startsWith('sys:')?S.systems[+c.slice(4)]:null,t=chType(c);wiz.inv[c]=ex&&zInv(+c.slice(4))?{...zInv(+c.slice(4))}:ex&&putZ(+c.slice(4))?((S.zones[S.zi].heads||[]).filter(h=>h.s===+c.slice(4)+1).reduce((o,h)=>(o[hType(h)]=(o[hType(h)]||0)+1,o),{})):{[t]:(wiz.cnt&&wiz.cnt[c])||(ex&&ex.count&&(ex.zones||[]).every(k=>kz(k)===S.zi)?ex.count:1)}}return wiz.inv[c]};
 const isSpray=t=>t&&!isDripT(t)&&t!=='manual';
 // Vorschlag: Rasen bekommt den Regner, Beete und Hecken den Tropfschlauch
 function wizGuess(k){const c=wiz.sel.filter(x=>x!=='hand'),sp=c.find(x=>isSpray(chType(x))),dr=c.find(x=>isDripT(chType(x)));
@@ -1495,7 +1505,7 @@ function wizInvHtml(inside){
   const sp=wiz.sel.filter(c=>c!=='hand'&&isSpray(chType(c))),dr=wiz.sel.filter(c=>c!=='hand'&&isDripT(chType(c)));if(!sp.length&&!dr.length)return '';
   const types=['pop','sector','circle','impulse','square','mobile'];
   const card=c=>{const inv=invOf(c),left=types.filter(t=>!inv[t]);
-    return `<div class="wcard"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><b>${SYS_EMOJI[chType(c)]||'💦'} Strang ${wiz.sel.filter(x=>x!=='hand'&&isSpray(chType(x))).indexOf(c)+1} · ${chName(c)}</b><button type="button" class="linkbtn" data-action="wizIrr" data-value="${c}">Entfernen</button></div>
+    return `<div class="wcard"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><b>${SYS_EMOJI[chType(c)]||'💦'} ${chLbl(c)}</b><button type="button" class="linkbtn" data-action="wizIrr" data-value="${c}">Entfernen</button></div>
     ${Object.entries(inv).map(([t,n])=>`<div class="arearow" style="margin:6px 0"><label>${IRR_NAMES[t]}</label><span class="stp"><button type="button" data-action="wizInv" data-value="${c}|${t}|-1" aria-label="Einen ${IRR_NAMES[t]} weniger">−</button><b>${n}</b><button type="button" data-action="wizInv" data-value="${c}|${t}|1" aria-label="Einen ${IRR_NAMES[t]} mehr">+</button></span></div>`).join('')}
     ${left.length?`<div class="arearow" style="margin:6px 0"><label for="wi_${c.replace(/:/g,'_')}">Weiterer Regnertyp an diesem Strang</label><select id="wi_${c.replace(/:/g,'_')}" data-winv="${c}" style="max-width:52%"><option value="">Wählen …</option>${left.map(t=>`<option value="${t}">${IRR_NAMES[t]}</option>`).join('')}</select></div>`:''}</div>`};
   return `${sp.length?`<h2 class="sec">Was hast du?</h2><p class="hint" style="margin:-4px 4px 10px">Ein Strang ist eine Leitung mit einem Ventil. An einem Strang können verschiedene Regner hängen, zum Beispiel 1 Sektorenregner und 2 Viereckregner. Im Plan bietet die App dann genau diese an.</p>${sp.map(card).join('')}`:''}
@@ -1507,6 +1517,7 @@ function wizIrrPrefill(){
   ks.forEach(key=>{const q=zoneSys(key),k=kk(key),all=S.systems.map((s,i)=>[s,i]).filter(([s])=>s&&s.type!=='manual'&&(s.zones||[]).includes(key)).map(([,i])=>i);if(q.sys&&!all.includes(q.idx))all.unshift(q.idx);
     if(all.length){const cs=all.map(i=>'sys:'+i);cs.forEach(c=>{if(!wiz.sel.includes(c))wiz.sel.push(c)});wiz.asg[k]=cs;wiz.asgU[k]=1;
       if(cs.length>1){wiz.shr[k]={};all.forEach(i=>{const v=(S.systems[i].share||{})[key];if(v)wiz.shr[k]['sys:'+i]=v})}}else if(S.zones[zi].irrSet||S.hasIrr===false){if(!wiz.sel.includes('hand'))wiz.sel.push('hand');wiz.asg[k]='hand';wiz.asgU[k]=1}});
+  S.systems.forEach((x,n)=>{const c='sys:'+n;if(zInv(n,zi)&&!wiz.sel.includes(c)){wiz.sel=wiz.sel.filter(y=>y!=='hand');wiz.sel.push(c)}});
 }
 function roomPicker(rooms,pre){
   const names=rooms.map(r=>r.name);
@@ -1564,18 +1575,18 @@ function vWizard(){
       foot=btn(wiz.only?'Weiter':'Weiter: Plan','wizNext','','primary',!Object.keys(wiz.picks).length&&!has)+btn(planImg?'🖼️ Anderes Plan-Bild hochladen':'📸 Plan hochladen: Datei oder Foto','pickFile','tpl','link');
     }else{
       const ks=watered().filter(k=>kz(k)===S.zi),okT=t=>!inside||IN_OK(t);
-      const old=S.systems.map((x,i)=>[x,i]).filter(([x])=>okT(x.type)&&x.type!=='manual');
+      const used=i=>S.systems[i]&&((S.systems[i].zones||[]).length||S.zones.some(z=>(z.heads||[]).some(h=>h.s===i+1))||wiz.sel.includes('sys:'+i)),old=S.systems.map((x,i)=>[x,i]).filter(([x,i])=>okT(x.type)&&x.type!=='manual'&&used(i)),whereS=i=>{const zz=[...new Set([...(S.systems[i].zones||[]).map(kz),...S.zones.map((z,j)=>(z.heads||[]).some(h=>h.s===i+1)?j:-1).filter(j=>j>=0)])];const oth=zz.filter(j=>j!==S.zi);return oth.length?'Giesst schon in '+oth.map(j=>esc(zName(j))).join(', '):zz.length?'In dieser Zone erfasst':'Dieselbe Anlage auch hier'};
       const tileC=(c,e,n,t)=>`<button type="button" class="gopt ${wiz.sel.includes(c)?'on':''}" aria-pressed="${wiz.sel.includes(c)}" data-action="wizIrr" data-value="${c}"><span class="e" aria-hidden="true">${e}</span>${n}<small>${t}</small></button>`;
       const ch=wiz.sel.filter(c=>c!=='hand'||wiz.sel.length>1);
       h=`<h1>Wie giesst du ${where}? 💦</h1><p class="hint" style="margin:-6px 4px 14px;font-size:15px">${balK(Z)?'Hier gehen Tropfbewässerung, Micro-Drip oder Giessen von Hand.':inside?'Im Haus gehen nur Tropfbewässerung, Micro-Drip oder Giessen von Hand.':'Du kannst mehreres wählen. Damit rechnet die App in Minuten statt in Giesskannen.'}</p>
-      ${old.length?`<h2 class="sec">Schon erfasst</h2><div class="tiles">${old.map(([x,i])=>tileC('sys:'+i,SYS_EMOJI[x.type],esc(x.name||IRR_NAMES[x.type]),'Dieselbe Anlage auch hier')).join('')}</div><h2 class="sec">Oder neu</h2>`:''}
+      ${old.length?`<h2 class="sec">Schon erfasst</h2><div class="tiles">${old.map(([x,i])=>tileC('sys:'+i,SYS_EMOJI[x.type],'Strang '+(i+1)+' · '+esc(x.name||IRR_NAMES[x.type]),whereS(i))).join('')}</div><h2 class="sec">Oder neu</h2>`:''}
       <div class="tiles">${IRRQ.filter(([k])=>k==='hand'||okT(k)).map(([k,e,n,t])=>tileC(k==='hand'?'hand':'new:'+k,e,n,t)).join('')}</div>
       ${fold(inside?'Welche Bewässerung habe ich?':'Welchen Regner habe ich?',regnerGallery())}
       ${wizInvHtml(inside)}
       ${ks.length&&wiz.sel.some(c=>c!=='hand')?`<h2 class="sec">Was giesst womit?</h2><p class="hint" style="margin:-4px 4px 10px">Tippe alles an, was einen Bereich giesst. Ein Rasen kann mehrere Regner haben, ein Beet mehrere Tropfleitungen.</p>${ks.map(key=>{const k=kk(key),cur=asgOf(k),opts=[...wiz.sel.filter(c=>c!=='hand'),'hand'],dr=cur.filter(c=>c!=='hand'&&isDripT(chType(c)));
         let sh='';if(dr.length>1){const w=dr.map(c=>+((wiz.shr||{})[k]||{})[c]||0),tot=w.reduce((a,b)=>a+b,0),def=Math.round(100/dr.length);
-          sh=`<p class="hint" style="margin:8px 0 4px">Wie viel der Wassermenge bringt jede Tropfleitung? ${tot&&tot!==100?'<b>Zusammen '+tot+' %</b>, die App rechnet es auf 100 % um.':'Gleich verteilt, wenn du nichts änderst.'}</p>${dr.map((c,n)=>`<div class="arearow" style="margin:4px 0"><label for="ws_${k}_${n}">${chName(c)}</label>${numInp('ws_'+k+'_'+n,w[n]||def,`min="1" max="100" data-wshr="${k}|${c}"`)}<span>%</span></div>`).join('')}`}
-        return `<div class="wcard"><b>${ZONE_EMOJI[k][0]} ${bName(S.zi,k)}</b><div class="chips" style="margin-top:8px;flex-wrap:wrap">${opts.map(c=>chip(cur.includes(c),'wizAsg',k+'|'+c,chName(c))).join('')}</div>${sh}</div>`}).join('')}`:''}`;
+          sh=`<p class="hint" style="margin:8px 0 4px">Wie viel der Wassermenge bringt jede Tropfleitung? ${tot&&tot!==100?'<b>Zusammen '+tot+' %</b>, die App rechnet es auf 100 % um.':'Gleich verteilt, wenn du nichts änderst.'}</p>${dr.map((c,n)=>`<div class="arearow" style="margin:4px 0"><label for="ws_${k}_${n}">${chLbl(c)}</label>${numInp('ws_'+k+'_'+n,w[n]||def,`min="1" max="100" data-wshr="${k}|${c}"`)}<span>%</span></div>`).join('')}`}
+        return `<div class="wcard"><b>${ZONE_EMOJI[k][0]} ${bName(S.zi,k)}</b><div class="chips" style="margin-top:8px;flex-wrap:wrap">${opts.map(c=>chip(cur.includes(c),'wizAsg',k+'|'+c,chLbl(c))).join('')}</div>${sh}</div>`}).join('')}`:''}`;
       const outs=S.zones.filter(z=>!inK(z)).length;
       if(!inside&&outs>1&&wiz.sel.some(c=>c!=='hand'))h+=`<h2 class="sec">Andere Zonen</h2>${pickRow(!!wiz.all,'wizAll','','🔗','Gilt auch für die anderen Zonen','Eine zusammenhängende Anlage, zum Beispiel vor und hinter dem Haus')}`;
       foot=btn((wiz.single||S.zi>=nz-1)&&(inside||wiz.only)?'Fertig':!inside&&!wiz.only&&!wiz.single&&wiz.sel.some(c=>c!=='hand')?'Weiter: Regner setzen':'Weiter','wizNext','','primary',!wiz.sel.length)+btn(!inside&&!wiz.only&&!wiz.single?'Ich giesse nur von Hand':'Später angeben','wizNext','skip','link');
@@ -1977,9 +1988,10 @@ function openPlan(mode){
 function vPlan(){
   const g=geom(),i=planMode==='i',sys=activeSystems();
   const cur=S.systems[parseInt(itool)-1],spray=cur&&isSpray(cur.type);
-  const tools=i?chip(ihead,'ihead','','📍 Regner setzen')+sys.map((s,n)=>chip(itool===String(n+1)&&!ihead,'itool',n+1,`<span class="sw" style="background:${SYSCOL[n%SYSCOL.length]}"></span>${n+1} ${esc(s.name||IRR_NAMES[s.type])}`)).join('')+btn('➕ Bewässerung','sheet','sysNew','chip')+(sys.length?chip(itool==='erase','itool','erase','🧽 Radieren'):'')
+  const zsi=zoneSysIdx(),inZ=n=>!zsi.length||zsi.includes(n)||itool===String(n+1);
+  const tools=i?chip(ihead,'ihead','','📍 Regner setzen')+sys.map((s,n)=>!inZ(n)?'':chip(itool===String(n+1)&&!ihead,'itool',n+1,`<span class="sw" style="background:${SYSCOL[n%SYSCOL.length]}"></span>${n+1} ${esc(s.name||IRR_NAMES[s.type])}`)).join('')+btn('➕ Bewässerung','sheet','sysNew','chip')+(sys.length?chip(itool==='erase','itool','erase','🧽 Radieren'):'')
     :Object.entries(ZONES).filter(([k,z])=>!z.room).map(([k,z])=>chip(tool===k,'tool',k,k==='tree'?'🌳 Baum setzen':`<span class="sw" style="background:${z.c}"></span>${k==='none'?'Haus, Weg, Terrasse':z.n}`)).join('')+chip(tool==='plant','tool','plant','🌸 Pflanze')+chip(tool==='name','tool','name','🏷️ Benennen')+chip(tool==='cut','tool','cut','✂️ Zuschneiden')+chip(tool==='erase','tool','erase','🧽 Radieren');
-  const hc=sys.map((s,n)=>[s,n]).filter(([s])=>isSpray(s.type)&&s.count).map(([s,n])=>esc(s.name||IRR_NAMES[s.type])+': '+S.zones.reduce((x,z)=>x+(z.heads||[]).filter(h=>h.s===n+1).length,0)+' von '+s.count+' gesetzt').join(' · ');
+  const hc=sys.map((s,n)=>[s,n]).filter(([s,n])=>isSpray(s.type)&&inZ(n)&&(zInv(n)||s.count)).map(([s,n])=>{const v=zInv(n);return v?Object.entries(v).map(([t,c])=>IRR_NAMES[t]+': '+putZ(n,t)+' von '+c+' gesetzt').join(' · '):esc(s.name||IRR_NAMES[s.type])+': '+S.zones.reduce((x,z)=>x+(z.heads||[]).filter(h=>h.s===n+1).length,0)+' von '+s.count+' gesetzt'}).join(' · ');
   const hint=i?(ihead?(hc?'<b>'+hc+'.</b> ':'')+`<b>1.</b> Tippe dorthin, wo ein Regner steht. <b>2.</b> Wähle Strang und Regner. <b>3.</b> Stell Reichweite und Winkel ein. Die App färbt die Fläche ein. Einen gesetzten Regner <b>ziehen</b> verschiebt ihn, kurz antippen ändert oder entfernt ihn.`:`Male die <b>ganze Fläche</b>, die diese Bewässerung nass macht, nicht nur einen Punkt.${spray?' Regner selbst setzt du mit «📍 Regner setzen».':''} Ein Feld nochmals antippen entfernt es.`)
     :TOOLTIP[tool]?TOOLTIP[tool]:tool==='tree'?'Tippe dorthin, wo ein Baum steht. Er erscheint als runde Krone. Einen Baum <b>ziehen</b> verschiebt ihn, kurz antippen ändert Name, Baumart und Krone.':tool==='plant'?'Tippe auf das Feld, wo die Pflanze steht.':'Fahre mit dem Finger über die Felder. Ein gefärbtes Feld nochmals antippen entfernt es. Doppelt tippen auf einen Bereich: benennen, zum Beispiel die Hecke.';
   const inW=wiz&&wiz.planZone!=null,wzs=inW?zoneSystems(S.zi):[];
@@ -2321,15 +2333,15 @@ const SHEETS={
     <div class="stack">${btn('Übernehmen','hwSave','','primary')}${btn('Später','closeSheet','','link')}</div>`];
   },
   headNew(){
-    if(!headDraft)return null;const sp0=S.systems.map((s,n)=>[s,n]).filter(([s])=>isSpray(s.type)),sel=headDraft.sel,here=sp0.filter(([s,n])=>sel==='s:'+n||(s.zones||[]).some(k=>kz(k)===S.zi)||(S.zones[S.zi].heads||[]).some(h=>h.s===n+1)),sp=here.length?here:sp0,ed=headDraft.j!=null;
+    if(!headDraft)return null;const sp0=S.systems.map((s,n)=>[s,n]).filter(([s])=>isSpray(s.type)),sel=headDraft.sel,zs0=zoneSysIdx(),here=sp0.filter(([s,n])=>sel==='s:'+n||zs0.includes(n)),sp=here.length?here:sp0,ed=headDraft.j!=null;
     const curN=sel.startsWith('s:')?+sel.slice(2)+1:0,cs=curN?S.systems[curN-1]:null,tp=headDraft.t||(cs?cs.type:sel.slice(2)),rv=headDraft.reach??(cs&&tp===cs.type&&cs.reach?cs.reach:REACH[tp]),ang=headDraft.ang||360;
     const list=curN?headsOf(curN):[],pos=ed?list.findIndex(y=>y.zi===S.zi&&y.j===headDraft.j):-1,auto=String.fromCharCode(65+(pos>=0?pos:list.length)%26),sm=cs?(cs.model||''):'';
-    const cnt=n=>S.zones.reduce((x,z)=>x+(z.heads||[]).filter(h=>h.s===n+1).length,0);
+    const cnt=n=>zInv(n)?putZ(n):S.zones.reduce((x,z)=>x+(z.heads||[]).filter(h=>h.s===n+1).length,0),tot=n=>zInv(n)?zCount(n):S.systems[n].count;
     return [ed?'📍 Regner '+esc(headTag(S.zi,headDraft.j))+' ändern':'📍 Neuer Regner',`${headHelp()}<h3>1. An welchem Strang?</h3><p class="hint" style="margin-top:0">Ein Strang ist eine Leitung mit einem Ventil: Alle Regner daran laufen gleich lang. An einem Strang können verschiedene Regner hängen, zum Beispiel Versenk- und Sektorenregner.</p>
-    <div class="chips">${sp.map(([s,n])=>chip(sel==='s:'+n,'headSel','s:'+n,esc(s.name||IRR_NAMES[s.type])+' · '+cnt(n)+(s.count?'/'+s.count:'')+' Regner')).join('')}${chip(sel.startsWith('t:'),'headSel','t:'+(headDraft.t||'pop'),'➕ Neuer Strang')}</div>
-    ${(()=>{const inv=cs&&cs.inv&&Object.keys(cs.inv).length?cs.inv:null,all=['pop','sector','circle','impulse','square','mobile'];
+    <div class="chips">${sp.map(([s,n])=>chip(sel==='s:'+n,'headSel','s:'+n,'Strang '+(n+1)+' · '+esc(s.name||IRR_NAMES[s.type])+' · '+cnt(n)+(tot(n)?' von '+tot(n):'')+' Regner')).join('')}${chip(sel.startsWith('t:'),'headSel','t:'+(headDraft.t||'pop'),'➕ Neuer Strang')}</div>
+    ${(()=>{const inv=cs?zInv(curN-1):null,all=['pop','sector','circle','impulse','square','mobile'];
       if(!inv||headDraft.more)return `<h3>2. Welcher Regner?</h3><div class="chips">${all.map(t=>chip(tp===t,'headType',t,IRR_NAMES[t])).join('')}</div>${inv?'<p class="hint" style="margin-top:6px">Einen Regner, der nicht in deiner Liste ist, trägt die App an diesem Strang nach. Danach fragt sie, was er giesst.</p>':''}`;
-      const put=t=>S.zones.reduce((x,z)=>x+(z.heads||[]).filter((h,j)=>h.s===curN&&hType(h)===t&&!(ed&&z===S.zones[S.zi]&&j===headDraft.j)).length,0);
+      const put=t=>putZ(curN-1,t,S.zi,ed?headDraft.j:-1);
       return `<h3>2. Welcher Regner?</h3><p class="hint" style="margin-top:0">Das hast du an diesem Strang erfasst:</p><div class="chips">${Object.entries(inv).map(([t,c])=>chip(tp===t,'headType',t,IRR_NAMES[t]+' · '+Math.min(put(t),c)+' von '+c+' gesetzt')).join('')}${chip(false,'headMore','1','➕ Weiteren Regner nachtragen')}</div>`})()}
     <div class="row" style="margin-top:10px">${field('Bezeichnung',inp('hdName',headDraft.n||'',`type="text" maxlength="20" data-hdn="1" placeholder="${auto}"`),'hdName')}${field('Modell',inp('hdModel',headDraft.model||'',`type="text" maxlength="40" data-hdm="1" placeholder="${sm?esc(sm):'z. B. MD40'}"`),'hdModel')}</div><p class="hint" style="margin-top:6px">Leer gelassen heisst er «${auto}»${sm?' mit dem Modell «'+esc(sm)+'»':''}. Gleiche Modelle unterscheidest du an Bezeichnung und Einstellung.</p>
     <h3>3. Einstellung</h3><div class="arearow" style="margin-top:0"><label for="hdReach">Reichweite</label>${numInp('hdReach',rv,'min="1" max="30" step="0.5" data-hdr="1"')}<span>m</span></div><p class="hint" style="margin-top:6px">Richtwert für ${IRR_NAMES[tp]}: ${fmtN(REACH[tp]||5)} m. Am Regner oder in der Anleitung steht oft «Wurfweite».</p>
@@ -2634,7 +2646,7 @@ function wizEnter(){
 function wizCommitIrr(){
   const zi=S.zi,ks=Object.keys(areaOf()).filter(k=>ZONES[k].watered),map={};
   wiz.sel.forEach(c=>{if(c==='hand')return;if(c.startsWith('sys:')){map[c]=+c.slice(4);return}
-    const t=chType(c),nn=c.slice(4).split(':')[1],i=addSystem(t,[]);if(i<0)return;const s=S.systems[i];if(!s){S.systems.pop();return}if(nn)s.name+=' '+nn;if(S.systems.some((x,j)=>j!==i&&x&&x.name===s.name))s.name+=' · '+zName(zi);map[c]=i});
+    const t=chType(c),nn=c.slice(4).split(':')[1],i=addSystem(t,[]);if(i<0)return;const s=S.systems[i];if(!s){S.systems.pop();return}{const b=s.name;let q=1;while(S.systems.some((x,j)=>j!==i&&x&&x.name===s.name)){q++;s.name=b+' '+q}}map[c]=i});
   ks.forEach(k=>{const key=K(zi,k),l=asgOf(k);
     S.systems.forEach(s=>{s.zones=(s.zones||[]).filter(x=>x!==key);if(s.share)delete s.share[key]});
     const dr=l.filter(c=>c!=='hand'&&isDripT(chType(c)));
@@ -2642,9 +2654,14 @@ function wizCommitIrr(){
       const v=dr.length>1&&dr.includes(c)?+(((wiz.shr||{})[k]||{})[c]||0):0;if(v){s.share=s.share||{};s.share[key]=v}})});
   Object.entries(wiz.cnt||{}).forEach(([c,v])=>{const n=map[c];if(n!=null&&v&&S.systems[n])S.systems[n].count=v});
   Object.entries(wiz.inv||{}).forEach(([c,inv])=>{const n=map[c],s=S.systems[n];if(n==null||!s||!isSpray(s.type))return;const e=Object.entries(inv).filter(([,v])=>v>0);if(!e.length)return;
-    s.inv=Object.fromEntries(e);s.count=e.reduce((a,[,v])=>a+v,0);if(!s.inv[s.type])s.type=e[0][0]});
+    s.invz=s.invz||{};s.invz[zi]=Object.fromEntries(e);const tot={};Object.values(s.invz).forEach(v=>Object.entries(v).forEach(([t,c])=>tot[t]=(tot[t]||0)+c));
+    s.inv=tot;s.count=Object.values(tot).reduce((a,b)=>a+b,0);if(!s.invz[zi][s.type]&&!S.zones.some((z,j)=>j!==zi&&(z.heads||[]).some(h=>h.s===n+1))){const o=IRR_NAMES[s.type];s.type=e[0][0];if(o&&/^\s*\d*$/.test(String(s.name||'').slice(o.length))&&String(s.name||'').startsWith(o)){const b=IRR_NAMES[s.type];s.name=b;let q=1;while(S.systems.some((x,j)=>j!==n&&x&&x.name===s.name)){q++;s.name=b+' '+q}}}});
   S.hasIrr=S.systems.length?true:false;S.zones[zi].irrSet=true;
-  if(wiz.all){wiz.allMap={...map};wiz.allSel=wiz.sel.slice();S.zones.forEach((Z,j)=>{if(j!==zi&&!inK(Z))applyAll(j)})}
+  // Neue Stränge heissen ab jetzt wie erfasste: ein zweiter Durchgang legt sie nicht nochmals an
+  const rk=c=>map[c]!=null&&c.startsWith('new:')?'sys:'+map[c]:c,rko=o=>o&&Object.fromEntries(Object.entries(o).map(([c,v])=>[rk(c),v]));
+  wiz.sel=[...new Set(wiz.sel.map(rk))];Object.keys(wiz.asg).forEach(k=>{const l=wiz.asg[k];wiz.asg[k]=Array.isArray(l)?l.map(rk):rk(l)});
+  wiz.inv=rko(wiz.inv)||{};wiz.cnt=rko(wiz.cnt);if(wiz.shr)Object.keys(wiz.shr).forEach(k=>{wiz.shr[k]=rko(wiz.shr[k])});if(wiz.allMap)wiz.allMap=null;
+  if(wiz.all){wiz.allMap={...map,...Object.fromEntries(wiz.sel.filter(c=>c.startsWith('sys:')).map(c=>[c,+c.slice(4)]))};wiz.allSel=wiz.sel.slice();S.zones.forEach((Z,j)=>{if(j!==zi&&!inK(Z))applyAll(j)})}
   save();
 }
 // Dieselbe Anlage für eine weitere Zone: jeder Bereich bekommt den passenden Teil
@@ -2659,7 +2676,8 @@ function plantIdx(i){if(String(i).includes('~')){const [z,j]=String(i).split('~'
 function remapZones(map){
   const rk=k=>{const n=map[kz(k)];return n>=0?K(n,kk(k)):null};
   const ro=o=>{if(!o)return o;const n={};Object.entries(o).forEach(([k,v])=>{const x=rk(k);if(x)n[x]=v});return n};
-  S.systems.forEach(s=>{s.zones=(s.zones||[]).map(rk).filter(Boolean)});
+  S.systems.forEach(s=>{s.zones=(s.zones||[]).map(rk).filter(Boolean);if(s.share)s.share=ro(s.share);
+    if(s.invz){const n={};Object.entries(s.invz).forEach(([z,v])=>{const m=map[z];if(m>=0)n[m]=v});s.invz=n}});
   if(S.meterCfg){S.meterCfg.zones=(S.meterCfg.zones||[]).map(z=>map[z]).filter(z=>z>=0);S.meterCfg.areas=(S.meterCfg.areas||[]).map(rk).filter(Boolean)}
   if(S.last&&S.last.moist)S.last.moist=ro(S.last.moist);
   if(S.ck&&S.ck.m)S.ck.m=ro(S.ck.m);
@@ -2982,11 +3000,11 @@ const actions={
     const s=S.systems[n];if(!s)return;const tp=headDraft.t||s.type,reach=rv||(tp===s.type?s.reach:0)||REACH[tp]||5,ang=headDraft.ang||360,dir=headDraft.dir||0;pushUndo();
     const setH=h=>{if(tp!==s.type)h.t=tp;else delete h.t;if(ang<360&&tp!=='square'){h.ang=ang;h.dir=dir}else{delete h.ang;delete h.dir}};
     // Nachtragen: Typ nicht im Inventar oder mehr als erfasst → Inventar erhöhen und fragen, was er giesst
-    let extra=false;if(s.inv&&Object.keys(s.inv).length&&headDraft.j==null){const put=S.zones.reduce((x,z)=>x+(z.heads||[]).filter(h=>h.s===n+1&&hType(h)===tp).length,0);if(put>=(s.inv[tp]||0)){s.inv[tp]=put+1;s.count=Object.values(s.inv).reduce((a,b)=>a+b,0);extra=true}}
+    let extra=false;if(zInv(n)&&headDraft.j==null){const v=s.invz[S.zi],put=putZ(n,tp);if(put>=(v[tp]||0)){v[tp]=put+1;extra=true;const tt={};Object.values(s.invz).forEach(w=>Object.entries(w).forEach(([t,c])=>tt[t]=(tt[t]||0)+c));s.inv=tt;s.count=Object.values(tt).reduce((a,b)=>a+b,0)}}
     if(headDraft.j!=null){const h=Z.heads[headDraft.j];if(!h)return;const hn=(($('hdName')||{}).value||'').trim(),hm=(($('hdModel')||{}).value||'').trim();headCover(h,false);h.s=n+1;h.reach=reach;setH(h);if(hn)h.n=hn;else delete h.n;if(hm)h.model=hm;else delete h.model;headCells(h).forEach(j=>{if(!S.icells[j])S.icells[j]=n+1});headDraft=null;save();closeSheet();render();toast('Regner '+headTag(S.zi,headDraft&&headDraft.j!=null?headDraft.j:Z.heads.indexOf(h))+' geändert: '+fmtN(reach)+' m');return}
     {const hn=(($('hdName')||{}).value||'').trim(),hm=(($('hdModel')||{}).value||'').trim();Z.heads.push({s:n+1,r:headDraft.r,c:headDraft.c,reach,...(hn?{n:hn}:{}),...(hm?{model:hm}:{})});setH(Z.heads[Z.heads.length-1])}headCells(Z.heads[Z.heads.length-1]).forEach(j=>{if(!S.icells[j])S.icells[j]=n+1});
     itool=String(n+1);headDraft=null;save();closeSheet();render();
-    const k=S.zones.reduce((x,z)=>x+(z.heads||[]).filter(h=>h.s===n+1).length,0);toast(s.count?k+' von '+s.count+' Regnern gesetzt':'Regner gesetzt');
+    const k=zInv(n)?putZ(n):S.zones.reduce((x,z)=>x+(z.heads||[]).filter(h=>h.s===n+1).length,0),kt=zInv(n)?zCount(n):s.count;toast(kt?k+' von '+kt+' Regnern gesetzt':'Regner gesetzt');
     if(extra){const h=Z.heads[Z.heads.length-1],cov=new Set(headCells(h).map(i=>S.cells[i]).filter(Boolean).map(c=>K(S.zi,c)));headWhat={n,sel:watered().filter(k=>kz(k)===S.zi&&(cov.has(k)||(s.zones||[]).includes(k)))};setTimeout(()=>openSheet('headWhat'),80)}
   },tpl(){tplOn=!tplOn;render()},
   undo(){const u=UNDO.pop();if(!u)return;const o=JSON.parse(u);geom();if(o.c.length!==GC*GR){UNDO.length=0;planInfo();return}S.cells=o.c;S.icells=o.i;S.plants=o.p;if(o.h)S.zones[S.zi].heads=o.h;if(o.x)S.zones[S.zi].cut=o.x;save();drawGrid()},
