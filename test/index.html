@@ -67,8 +67,8 @@ h1, h2, h3 { font-family: var(--font-head); font-weight: 600; text-wrap: balance
 .help-sheet details { background: var(--chip); border-radius: 16px; padding: 4px 16px; margin: 0 0 12px; }
 .help-sheet summary { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; padding: 0; font-weight: 800; cursor: pointer; list-style: none; }
 .help-sheet summary::-webkit-details-marker { display: none; }
-.help-sheet summary::after { content: "Zeigen"; color: var(--muted); font-size: 14px; }
-.help-sheet [open] > summary::after { content: "Zuklappen"; }
+.help-sheet summary::after { content: var(--t-show, "Zeigen"); color: var(--muted); font-size: 14px; }
+.help-sheet [open] > summary::after { content: var(--t-hide, "Zuklappen"); }
 .help-sheet details ul { margin: 0; padding: 0 0 14px 18px; } .help-sheet details li { margin: 0 0 8px; font-size: 15px; } .help-sheet details p { margin: 0 0 10px; font-size: 15px; }
 
 /* Kopfkarte */
@@ -338,7 +338,7 @@ video { width: 100%; border-radius: 16px; background: #000; display: block; marg
 <nav class="tabbar" id="tabbar" aria-label="Bereiche" hidden><div></div></nav>
 <dialog class="sheet" id="sheet" aria-labelledby="sheetTitle"></dialog>
 <input type="file" id="fileIn" accept=".json,.pdf,.txt,image/*,application/pdf" aria-label="Datei wählen" hidden>
-<script src="i18n.js?v=8e06e97d"></script>
+<script src="i18n.js?v=2140241b"></script>
 <script>
 // Übersetzung: Die App ist auf Deutsch geschrieben. In anderen Sprachen übersetzt diese Schicht jeden angezeigten Text
 // anhand von i18n.js: Absätze mit Fettschrift als Ganzes, sonst Textknoten und Attribute. Schlüssel mit {*} sind Muster.
@@ -2075,7 +2075,8 @@ function lawnSync(){
 addEventListener('resize',sizeGrid);
 
 /* Rahmen */
-function render(top){I18N.keepNames(DEMO?[]:(S.zones||[]).map(z=>z.name));
+function helpLbl(){try{const r=document.documentElement.style;r.setProperty('--t-show',JSON.stringify(I18N.tr('Zeigen')));r.setProperty('--t-hide',JSON.stringify(I18N.tr('Zuklappen')))}catch(e){}}
+function render(top){I18N.keepNames(DEMO?[]:(S.zones||[]).map(z=>z.name));helpLbl();
   saveWiz();
   if(!DEMO&&!(cropBack&&sheet&&sheet.name==='crop'))syncImg();
   const a=document.activeElement,key=a&&a.dataset&&a.dataset.action&&app.contains(a)?[a.dataset.action,a.dataset.value,a.className]:null;
@@ -2582,6 +2583,7 @@ function remapZones(map){
   const rk=k=>{const n=map[kz(k)];return n>=0?K(n,kk(k)):null};
   const ro=o=>{if(!o)return o;const n={};Object.entries(o).forEach(([k,v])=>{const x=rk(k);if(x)n[x]=v});return n};
   S.systems.forEach(s=>{s.zones=(s.zones||[]).map(rk).filter(Boolean)});
+  if(S.meterCfg){S.meterCfg.zones=(S.meterCfg.zones||[]).map(z=>map[z]).filter(z=>z>=0);S.meterCfg.areas=(S.meterCfg.areas||[]).map(rk).filter(Boolean)}
   if(S.last&&S.last.moist)S.last.moist=ro(S.last.moist);
   if(S.ck&&S.ck.m)S.ck.m=ro(S.ck.m);
   if(S.today){if(S.today.inp)S.today.inp.moist=ro(S.today.inp.moist);const d={};Object.entries(S.today.done||{}).forEach(([k,v])=>{if(!k.startsWith('z:'))d[k]=v;else{const x=rk(k.slice(2));if(x)d['z:'+x]=v}});S.today.done=d}
@@ -2705,7 +2707,10 @@ const actions={
   meterArea(k){const c=S.meterCfg=S.meterCfg||{mode:'all',zones:[],areas:[]};c.areas=c.areas.includes(k)?c.areas.filter(x=>x!==k):[...c.areas,k];save();drawSheet();render()},
   meterDone(){const c=meterCfg();if(c&&c.mode==='zone'&&!c.zones.length){toast('Wähle mindestens eine Zone.');return}if(c&&c.mode==='area'&&!c.areas.length){toast('Wähle mindestens einen Bereich.');return}closeSheet();render();toast('Im Tagescheck trägst du jetzt den Messwert ein.')},
   soilSet(v){const [k,f]=v.split(':');checkDraft().m[k]={f,s:'',ok:true};if(soilDone(k,f,''))return;afterItem()},
-  sensSet(k){const v=clampN(($('sens')||{}).value,0,60);if(v===null){toast('Bitte einen Wert zwischen 0 und 60 % eintragen.');return}checkDraft().m[k]={f:'',s:v,ok:true};if(soilDone(k,'',v))return;afterItem()},
+  sensSet(k){const v=clampN(($('sens')||{}).value,0,60);if(v===null){toast('Bitte einen Wert zwischen 0 und 60 % eintragen.');return}const c=checkDraft(),cf=meterCfg();c.m[k]={f:'',s:v,ok:true};
+    // Ein Messgerät je Zone bzw. für den ganzen Garten: der Wert gilt für alle Bereiche dort
+    if(cf&&cf.mode!=='area'){let n=0;watered().forEach(x=>{if(x!==k&&hasMeter(x)&&(cf.mode==='all'||kz(x)===kz(k))){const m=c.m[x];if(!m||!m.ok||m.s===''||m.s==null){c.m[x]={f:'',s:v,ok:true};n++}}});if(n)toast('Wert '+fmtN(v)+' % gilt auch für '+n+(n===1?' weiteren Bereich':' weitere Bereiche'))}
+    if(soilDone(k,'',v))return;afterItem()},
   rainSet(v){const [k,x]=v.split(':');checkDraft()[k]={v:+x,ok:true,user:true};afterItem()},
   rainVal(k){const v=clampN($('rainV').value,0,300);if(v===null){toast('Bitte einen Wert in mm eintragen.');return}checkDraft()[k]={v,ok:true,user:true};afterItem()},
   lastSet(v){checkDraft().lastirr={v,ok:true};afterItem()},
@@ -2799,7 +2804,10 @@ const actions={
     const nm=(given||($('znNew')||{}).value||'').trim()||(kind==='in'?'Im Haus':'Zone '+(S.zones.length+1));
     const z=mkZone(kind==='in'?'Im Haus':nm,kind);
     if(kind==='in'){S.zones.push(z)}else{const j=S.zones.findIndex(x=>x.kind==='in');if(j<0)S.zones.push(z);else{const map=S.zones.map((x,i)=>i<j?i:i+1);remapZones(map);S.zones.splice(j,0,z)}}
-    S.zi=S.zones.indexOf(z);normalizeState();save();render();zpicks={};zrooms=null;
+    S.zi=S.zones.indexOf(z);
+    // Feuchtemesser je Zone: neue Aussenzone bekommt ebenfalls einen
+    if(kind!=='in'&&S.meter&&S.meterCfg&&S.meterCfg.mode==='zone'&&!S.meterCfg.zones.includes(S.zi))S.meterCfg.zones.push(S.zi);
+    normalizeState();save();render();zpicks={};zrooms=null;
     startZoneFlow(S.zi);return;
     openSheet(kind==='in'?'rooms':'zonesList',String(S.zi));
   },
