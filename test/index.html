@@ -85,6 +85,9 @@ h1, h2, h3 { font-family: var(--font-head); font-weight: 600; text-wrap: balance
 /* Abschnitt und Karte */
 .sec { display: flex; justify-content: space-between; align-items: center; gap: 10px; font: 600 17px/1.3 var(--font-head); margin: 22px 4px 10px; }
 .pill { font: 800 12.5px/1.4 var(--font-body); color: var(--muted); background: var(--chip); border-radius: 10px; padding: 3px 9px; white-space: nowrap; }
+.rmap { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; margin: 8px 0 10px; }
+.rtile { aspect-ratio: 1; display: flex; flex-direction: column; justify-content: space-between; text-align: left; gap: 4px; padding: 12px; border-radius: 14px; border: 0; border-top: 6px solid var(--rc); background: var(--card); box-shadow: var(--shadow); color: var(--text); font: inherit; cursor: pointer; overflow: hidden; }
+.rtile b { font-size: 16px; } .rtile .pots { font-size: 18px; line-height: 1.2; word-break: break-all; } .rtile small { color: var(--muted); font-weight: 600; font-size: 13px; line-height: 1.3; }
 .wcard { background: var(--card); border-radius: 16px; box-shadow: var(--shadow); padding: 12px 14px; margin: 0 0 10px; }
 .wcard .arearow { margin: 4px 0; box-shadow: none; background: none; padding: 0; min-height: 48px; }
 .wcard .chip { box-shadow: none; background: var(--chip); }
@@ -350,7 +353,7 @@ video { width: 100%; border-radius: 16px; background: #000; display: block; marg
 <nav class="tabbar" id="tabbar" aria-label="Bereiche" hidden><div></div></nav>
 <dialog class="sheet" id="sheet" aria-labelledby="sheetTitle"></dialog>
 <input type="file" id="fileIn" accept=".json,.pdf,.txt,image/*,application/pdf" aria-label="Datei wählen" hidden>
-<script src="i18n.js?v=9f832204"></script>
+<script src="i18n.js?v=c8dfbce6"></script>
 <script>
 // Übersetzung: Die App ist auf Deutsch geschrieben. In anderen Sprachen übersetzt diese Schicht jeden angezeigten Text
 // anhand von i18n.js: Absätze mit Fettschrift als Ganzes, sonst Textknoten und Attribute. Schlüssel mit {*} sind Muster.
@@ -420,7 +423,8 @@ const ZONES={
   none:{n:'Nicht bewässern (Haus, Weg, Terrasse)',c:'#c9c9c0',watered:false}
 };
 const ROOMK=Array.from({length:12},(_,i)=>'rm'+(i+1));
-ROOMK.forEach(k=>{ZONES[k]={...ZONES.pot,n:'Zimmer',room:true}});
+const ROOMC=['#d9a066','#8fb3d9','#c79bd9','#e0c36a','#9fd0b5','#e39a9a','#b5b0e8','#f0b27a','#a8d08d','#d7a6c4','#7fc4c9','#c9b48a'];
+ROOMK.forEach((k,i)=>{ZONES[k]={...ZONES.pot,n:'Zimmer',room:true,c:ROOMC[i]}});
 const ROOMS=['Wohnzimmer','Küche','Schlafzimmer','Bad','Büro','Kinderzimmer','Esszimmer','Wintergarten','Flur'];
 const SPOTS=['Balkon','Terrasse','Sitzplatz','Dachterrasse','Loggia','Hauseingang','Fensterbank aussen'];
 // Texte je nach Zone: Zimmer im Haus oder Plätze auf Balkon/Terrasse
@@ -1851,6 +1855,11 @@ const infoText=(i,k)=>{const Z=S.zones[i]||{},inf=(Z.info||{})[k]||{};if(inf.typ
   return [...c].map(([n,x])=>x>1?x+'× '+n:n).join(', ')};
 const servesText=(s,i)=>{const o=[];S.zones.forEach((Z,zi)=>withZone(zi,()=>{const ca=geom().cellArea,c={};S.cells.forEach((k,x)=>{if(k&&ZONES[k]&&ZONES[k].watered&&S.icells[x]===i+1)c[k]=(c[k]||0)+1});Object.entries(c).forEach(([k,n])=>o.push(kName(K(zi,k))+' '+m2(Math.round(n*ca))))}));
   if(o.length)return 'Im Plan: '+o.join(', ');const z=watered().filter(k=>zoneSys(k).idx===i);return z.length?z.map(kName).join(', '):'Noch keinem Bereich zugeordnet'};
+// Im Haus: jedes Zimmer als gleich grosses Feld mit Töpfen, Pflanzen und Bewässerung
+function roomMap(i){const Z=S.zones[i];return withZone(i,()=>{const ks=Object.keys(Z.rooms||{}).filter(k=>Z.areas[k]);if(!ks.length)return '';
+  return `<div class="rmap" role="list" aria-label="Zimmer">${ks.map(k=>{const key=K(i,k),n=potsOf(key),pl=potList(key),nm=[...new Set([...pl.map(x=>x.p),...(Z.plants||[]).filter(p=>p.z===k).map(p=>p.name)].filter(Boolean))],pi=potsIrr(key),q=zoneSys(key);
+    const w=pi&&pi.set?(pi.on?pi.on+' an der Bewässerung':'Von Hand'):q.sys&&q.sys.type!=='manual'?esc(q.sys.name||IRR_NAMES[q.sys.type]):'Von Hand';
+    return `<button type="button" role="listitem" class="rtile" data-action="sheet" data-value="zone:${key}" style="--rc:${ZONES[k].c}"><b>${esc(Z.rooms[k])}</b><span class="pots" aria-hidden="true">${'🪴'.repeat(Math.min(n,8))}${n>8?'+':''}</span><small>${n} ${n===1?'Topf':'Töpfe'}${nm.length?' · '+esc(nm.slice(0,2).join(', '))+(nm.length>2?' …':''):''}</small><small>💧 ${w}</small></button>`}).join('')}</div>`})}
 function zoneBlock(i,noHead){
   const Z=S.zones[i];
   return withZone(i,()=>{
@@ -1859,11 +1868,11 @@ function zoneBlock(i,noHead){
     return `<div id="zb-${i}" style="scroll-margin-top:12px"></div>`+(noHead?'':multi()?sec('Zone: '+esc(Z.name),ks.length?ks.length+(ks.length===1?' Bereich':' Bereiche'):''):sec('Bereiche',ks.length?ks.length+'':''))
     +'' 
     +(drawn?`<div style="margin:8px 0"><button type="button" class="mini" data-action="planZ" data-value="${i}">${miniPlan()}<b>Plan ansehen und bearbeiten</b></button></div>`:'')
-    +ks.map(k=>{const key=K(i,k),s=zoneSys(key).sys,zr=R0&&R0.zr.find(z=>z.k===key),st=zr?(zr.status==='go'?'heute giessen':zr.status==='stop'?'nicht giessen':'nächstes Mal '+inDays(zr.daysNext))+' · ':'';return card({e:ZONE_EMOJI[k][0],tone:ZONE_EMOJI[k][1],title:bName(i,k),line:(st?st.replace(/ · $/,'')[0].toUpperCase()+st.replace(/ · $/,'').slice(1)+' · ':'')+(infoText(i,k)?esc(infoText(i,k))+' · ':'')+sizeText(key),act:'sheet',val:'zone:'+key,st:zr&&zr.status==='go'?'due':''})}).join('')
+    +(inside&&!balK(Z)?roomMap(i):ks.map(k=>{const key=K(i,k),s=zoneSys(key).sys,zr=R0&&R0.zr.find(z=>z.k===key),st=zr?(zr.status==='go'?'heute giessen':zr.status==='stop'?'nicht giessen':'nächstes Mal '+inDays(zr.daysNext))+' · ':'';return card({e:ZONE_EMOJI[k][0],tone:ZONE_EMOJI[k][1],title:bName(i,k),line:(st?st.replace(/ · $/,'')[0].toUpperCase()+st.replace(/ · $/,'').slice(1)+' · ':'')+(infoText(i,k)?esc(infoText(i,k))+' · ':'')+sizeText(key),act:'sheet',val:'zone:'+key,st:zr&&zr.status==='go'?'due':''})}).join(''))
 
     +(needsIrr(i)?card({e:'💦',tone:'sky',title:noHead?'Wie giesst du in «'+esc(Z.name)+'»?':'Wie giesst du hier?',line:'Nächster Schritt · Bewässerung angeben',act:'sheet',val:'irrAsk:'+i,st:'due'}):'')
     +(planIssues(i).length?card({e:'🗺️',tone:'sun',title:'Plan prüfen',line:'Plan und Angaben passen noch nicht zusammen',act:'sheet',val:'planCheck:'+i,st:'due'}):'')
-    +(drawn||inside||!ks.length?'':card({e:'✏️',tone:'gray',title:'Garten zeichnen',line:'Optional · Flächen aus deinem Plan',act:'planZ',val:i}));
+    +(drawn||(inside&&!balK(Z))||!ks.length?'':balK(Z)?card({e:'✏️',tone:'gray',title:'Balkon / Terrasse zeichnen',line:'Optional · Plätze und Töpfe im Plan',act:'planZ',val:i}):card({e:'✏️',tone:'gray',title:'Garten zeichnen',line:'Optional · Flächen aus deinem Plan',act:'planZ',val:i}));
   });
 }
 // Oben im Reiter Zonen: alle Zonen und schnell eine weitere anlegen
@@ -1991,16 +2000,21 @@ function syncImg(){if(DEMO)return;const Z=S.zones[S.zi];const id=Z&&Z.imgId;plan
 async function loadImgs(){for(const Z of S.zones){if(!Z.imgId)continue;const a=await idbDo('readonly',o=>o.get(Z.imgId)),b=await idbDo('readonly',o=>o.get('o'+Z.imgId));if(a)PIMG[Z.imgId]=a;if(b)POIMG[Z.imgId]=b}syncImg();if(view==='plan'||view==='wiz')render()}
 function openPlan(mode){
   if(S.hasIrr===false&&mode==='i')mode='z';
-  if(inK(S.zones[S.zi])){const o=S.zones.findIndex(z=>!inK(z));if(o<0){toast('Im Haus gibt es keinen Plan.');return}S.zi=o;geom()}
+  // Im Haus: Zimmer als gleich grosse Felder statt Plan
+  if(inK(S.zones[S.zi])&&!balK(S.zones[S.zi])){openSheet('roomMap',String(S.zi));return}
+  const bal=balK(S.zones[S.zi]);
+  if(bal){const Z=S.zones[S.zi],rk=Object.keys(Z.rooms||{}).filter(k=>Z.areas[k]);if(!rk.includes(tool)&&tool!=='none'&&tool!=='erase'&&tool!=='cut')tool=rk[0]||'none';
+    if(!S.cells.some(Boolean)&&S.garden.w===10&&S.garden.l===12){S.garden.w=4;S.garden.l=3;geom()}}
   planMode=mode;planPre='';prefillPlan();view='plan';closeSheet();render(true);
   setTimeout(()=>{const c=document.querySelector('.plan .chips.scroll .chip.on');if(c)c.scrollIntoView({inline:'center',block:'nearest'})},50);
-  if(!S.cells.some(Boolean)&&!S.sized&&!DEMO)openSheet('size');
+  if(!S.cells.some(Boolean)&&(!S.sized||bal)&&!DEMO)openSheet('size');
 }
 function vPlan(){
   const g=geom(),i=planMode==='i',sys=activeSystems();
   const cur=S.systems[parseInt(itool)-1],spray=cur&&isSpray(cur.type);
   const zsi=zoneSysIdx(),inZ=n=>!zsi.length||zsi.includes(n)||itool===String(n+1);
   const tools=i?chip(ihead,'ihead','','📍 Regner setzen')+sys.map((s,n)=>!inZ(n)?'':chip(itool===String(n+1)&&!ihead,'itool',n+1,`<span class="sw" style="background:${SYSCOL[n%SYSCOL.length]}"></span>${n+1} ${esc(s.name||IRR_NAMES[s.type])}`)).join('')+btn('➕ Bewässerung','sheet','sysNew','chip')+(sys.length?chip(itool==='erase','itool','erase','🧽 Radieren'):'')
+    :balK(S.zones[S.zi])?Object.keys(S.zones[S.zi].rooms||{}).filter(k=>S.areas[k]).map(k=>chip(tool===k,'tool',k,`<span class="sw" style="background:${ZONES[k].c}"></span>${esc(S.zones[S.zi].rooms[k])}`)).join('')+chip(tool==='none','tool','none','<span class="sw" style="background:'+ZONES.none.c+'"></span>Boden, Wand, Möbel')+chip(tool==='cut','tool','cut','✂️ Zuschneiden')+chip(tool==='erase','tool','erase','🧽 Radieren')
     :Object.entries(ZONES).filter(([k,z])=>!z.room).map(([k,z])=>chip(tool===k,'tool',k,k==='tree'?'🌳 Baum setzen':`<span class="sw" style="background:${z.c}"></span>${k==='none'?'Haus, Weg, Terrasse':z.n}`)).join('')+chip(tool==='plant','tool','plant','🌸 Pflanze')+chip(tool==='name','tool','name','🏷️ Benennen')+chip(tool==='cut','tool','cut','✂️ Zuschneiden')+chip(tool==='erase','tool','erase','🧽 Radieren');
   const hc=sys.map((s,n)=>[s,n]).filter(([s,n])=>isSpray(s.type)&&inZ(n)&&(zInv(n)||s.count)).map(([s,n])=>{const v=zInv(n);return v?Object.entries(v).map(([t,c])=>IRR_NAMES[t]+': '+putZ(n,t)+' von '+c+' gesetzt').join(' · '):esc(s.name||IRR_NAMES[s.type])+': '+S.zones.reduce((x,z)=>x+(z.heads||[]).filter(h=>h.s===n+1).length,0)+' von '+s.count+' gesetzt'}).join(' · ');
   const hint=i?(ihead?(hc?'<b>'+hc+'.</b> ':'')+`<b>1.</b> Tippe dorthin, wo ein Regner steht. <b>2.</b> Wähle Strang und Regner. <b>3.</b> Stell Reichweite und Winkel ein. Die App färbt die Fläche ein. Einen gesetzten Regner <b>ziehen</b> verschiebt ihn, kurz antippen ändert oder entfernt ihn.`:`Male die <b>ganze Fläche</b>, die diese Bewässerung nass macht, nicht nur einen Punkt.${spray?' Regner selbst setzt du mit «📍 Regner setzen».':''} Ein Feld nochmals antippen entfernt es.`)
@@ -2372,6 +2386,7 @@ const SHEETS={
     ${sec('Bewässerung',sy.length+'')}${sy.map(n=>card({e:SYS_EMOJI[S.systems[n].type],tone:'sky',title:esc(S.systems[n].name||IRR_NAMES[S.systems[n].type]),line:'Zuordnung und Laufzeit werden neu berechnet',act:'sheet',val:'sys:'+n})).join('')||'<p class="hint">Von Hand gegossen.</p>'}
     ${Z.plants.length?sec('Pflanzen',Z.plants.length+'')+'<p class="hint">'+Z.plants.map(p=>esc(p.name)).join(', ')+'</p>':''}
     <p class="hint" style="margin-top:10px">Danach: Was wächst? · Wie giesst du? · Wie gross? · Plan. Was du abwählst, fällt aus Plan und Tagescheck weg.</p><div class="stack">${btn('Weiter: Zone umgestalten','umbauHitGo',zi,'primary')}${btn('Abbrechen','closeSheet','','link')}</div>`]},
+  roomMap(i){const zi=+i,Z=S.zones[zi];if(!Z)return null;return ['🏠 '+esc(Z.name),'<p class="hint" style="margin-top:0">Jedes Zimmer ist gleich gross dargestellt. Tippe ein Zimmer an, um Töpfe, Pflanzen und Bewässerung zu ändern.</p>'+roomMap(zi)+'<div class="stack">'+btn('Zimmer hinzufügen oder ändern','sheet','rooms:'+zi,'secondary')+'</div>']},
   umbauZone:()=>['Welche Zone änderst du?',S.zones.map((z,i)=>pickRow(false,'umbauZone',i,balK(z)?'🌿':inK(z)?'🪴':'🏡',esc(z.name),balK(z)?'Plätze und Töpfe':inK(z)?'Zimmer und Töpfe':'Bereiche, Plan und Bewässerung')).join('')],
   umbauDrop:()=>['Welche Zone fällt weg?','<p class="hint">Die Zone wird archiviert: Plan, Bereiche und Pflanzen lassen sich unter «Mehr» wiederherstellen. Bewässerungen giessen sie nicht mehr.</p>'+S.zones.map((z,i)=>`<div style="margin-top:8px">${btn('📦 '+esc(z.name)+' archivieren','umbauDrop',i,'')}</div>`).join('')],
   umbauDone(){
