@@ -281,10 +281,11 @@ details.more summary::-webkit-details-marker { display: none; } details.more sum
 .sw { width: 16px; height: 16px; border-radius: 5px; flex: none; }
 .gridbox { position: relative; width: max-content; margin: 2px auto 8px; border-radius: 10px; overflow: hidden; background: var(--line); }
 .gridbox img { position: absolute; object-fit: contain; max-width: none; }
-.pgrid { position: relative; display: grid; gap: 1px; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
-.cell { width: var(--cs); height: var(--cs); background: var(--card); font-size: calc(var(--cs) * .7); display: flex; align-items: center; justify-content: center; line-height: 1; overflow: hidden; }
-.tpl .cell { background: transparent; box-shadow: inset 0 0 0 .5px rgba(0,0,0,.25); }
-.cell.out { background: var(--chip) !important; box-shadow: none; }
+.pgrid { position: relative; display: grid; gap: 0; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+/* Linien gehören zu jedem Feld selbst (statt Lücke im Raster): so fehlen auf dem iPad keine Linien */
+.cell { width: calc(var(--cs) + 1px); height: calc(var(--cs) + 1px); box-sizing: border-box; box-shadow: inset -1px -1px 0 var(--line); background: var(--card); font-size: calc(var(--cs) * .7); display: flex; align-items: center; justify-content: center; line-height: 1; overflow: hidden; }
+.tpl .cell { background: transparent; box-shadow: inset -1px -1px 0 rgba(0,0,0,.25); }
+.cell.out { background: var(--chip) !important; }
 .ov { position: absolute; border-radius: 50%; pointer-events: none; box-sizing: border-box; }
 .ov.crown { border: 2px solid #2f6b3a; background: rgba(76,140,74,.22); }
 .ov.reach { border: 2px dashed; }
@@ -2020,7 +2021,7 @@ function sizeGrid(){
   const e=$('grid');if(!e)return;const g=geom();
   const w=Math.min(window.innerWidth,760)-24,h=Math.max(300,window.innerHeight-(activeSystems().length?384:316));
   const cs=Math.max(8,Math.min(Math.floor((w-GC+1)/GC),Math.floor((h-GR+1)/GR),34));
-  CS=cs;e.style.setProperty('--cs',cs+'px');e.style.gridTemplateColumns=`repeat(${GC},${cs}px)`;
+  CS=cs;e.style.setProperty('--cs',cs+'px');e.style.gridTemplateColumns=`repeat(${GC},${cs+1}px)`;
   const t=$('tplImg');if(t)Object.assign(t.style,{objectFit:planCut||(S.zones[S.zi]||{}).imgId&&POIMG[(S.zones[S.zi]||{}).imgId]?'fill':'contain',left:g.ox*(cs+1)+'px',top:g.oy*(cs+1)+'px',width:g.gcols*(cs+1)-1+'px',height:g.grows*(cs+1)-1+'px'});
 }
 function styleCell(d,i,g){
