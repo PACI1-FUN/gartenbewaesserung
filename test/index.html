@@ -350,7 +350,7 @@ video { width: 100%; border-radius: 16px; background: #000; display: block; marg
 <nav class="tabbar" id="tabbar" aria-label="Bereiche" hidden><div></div></nav>
 <dialog class="sheet" id="sheet" aria-labelledby="sheetTitle"></dialog>
 <input type="file" id="fileIn" accept=".json,.pdf,.txt,image/*,application/pdf" aria-label="Datei wählen" hidden>
-<script src="i18n.js?v=8767b639"></script>
+<script src="i18n.js?v=57b7f71e"></script>
 <script>
 // Übersetzung: Die App ist auf Deutsch geschrieben. In anderen Sprachen übersetzt diese Schicht jeden angezeigten Text
 // anhand von i18n.js: Absätze mit Fettschrift als Ganzes, sonst Textknoten und Attribute. Schlüssel mit {*} sind Muster.
@@ -1665,6 +1665,9 @@ function refineCards(){
   return o.length?sec('Genauer machen',o.length+'')+o.map(card).join(''):'';
 }
 // Gartenumbau: neue Zone, Zone fällt weg, umgestalten, neu gepflanzt
+// Die fünf Änderungen: gleich im «+» und unter «Mehr → Gartenumbau» (dort mit Vorher-nachher)
+const CHANGES=()=>[['plant','🌸','Pflanze','Neu gepflanzt oder neu erfasst: Baum, Hecke, Staude …','mint'],['area','🌼','Bereich','Rasen, Beet, Hecke … oder eine neue Zone','leaf'],['irr','💦','Bewässerung','Regner, Tropfschlauch dazu oder ändern','sky'],['plan','✏️','Zone umgestalten','Bereiche ändern, neu einzeichnen, Bewässerung anpassen','sand'],...(S.zones.length>1?[['drop','📦','Zone archivieren','Fällt weg, wird archiviert, nicht gelöscht','gray']]:[])];
+const changeRows=act=>CHANGES().map(([v,e,t,l])=>pickRow(false,act,v,e,t,l)).join('');
 let umbau=null;const umbauOn=()=>!!umbau&&Date.now()-umbau.t<18e5;
 function gardenSnap(){
   const m=new Date().getMonth(),ks=watered();
@@ -1891,10 +1894,7 @@ function vPhase(){
     b=`<p class="hint" style="margin:6px 4px">So läuft ein Umbau: 1. Was ändert sich? · 2. Das ist betroffen · 3. Plan anpassen · 4. Bewässerung zuordnen · 5. Vorher und nachher.</p>`
       +(on?card({e:'🛠️',tone:'sun',title:'Gartenumbau läuft',line:'Abschliessen und vorher mit nachher vergleichen',act:'sheet',val:'umbauDone',st:'due'}):'')
       +sec('Was ändert sich?')
-      +card({e:'🏘️',tone:'sky',title:'Neue Zone',line:'Was wächst · Wie giesst du · Grösse · Plan',act:'umbauPick',val:'zone'})
-      +card({e:'✏️',tone:'leaf',title:'Zone umgestalten',line:'Bereiche ändern, neu einzeichnen, Bewässerung anpassen',act:'umbauPick',val:'plan'})
-      +card({e:'🌳',tone:'mint',title:'Neu gepflanzt',line:'Baum, Hecke oder Stauden: 6 Wochen Anwachsphase',act:'umbauPick',val:'plant'})
-      +(S.zones.length>1?card({e:'📦',tone:'gray',title:'Zone fällt weg',line:'Wird archiviert, nicht gelöscht',act:'umbauPick',val:'drop'}):'');
+      +CHANGES().map(([v,e,t,l,tone])=>card({e,tone,title:t,line:l,act:'umbauPick',val:v})).join('');
   }
   return tabs+b;
 }
@@ -1953,7 +1953,7 @@ function vMore(){
   ${sec('Dein Garten')}${r('📍','sky','Ort',S.loc?esc(S.loc.name):'Noch nicht gewählt','place')}${multi()?S.zones.map((Z,i)=>r(balK(Z)?'🌿':inK(Z)?'🪴':'🏡',inK(Z)?'peach':'sand',esc(Z.name),balK(Z)?(Z.roof?'Balkon / Terrasse · überdacht':'Balkon / Terrasse · offen'):inK(Z)?'Im Haus':SOIL[Z.garden.soil].n[0].toUpperCase()+SOIL[Z.garden.soil].n.slice(1)+' · '+SUN[Z.garden.sun]+' · '+Z.garden.w+' × '+Z.garden.l+' m','zoneEdit:'+i)).join(''):r('🪱','sand','Boden und Sonne',SOIL[S.zones[0].garden.soil].n[0].toUpperCase()+SOIL[S.zones[0].garden.soil].n.slice(1)+' · '+SUN[S.zones[0].garden.sun],'ground:0')+r('📐','gray','Masse für den Plan',`${S.zones[0].garden.w} × ${S.zones[0].garden.l} m`,'size:0')}
   ${DEMO?'':sec('Messen')+(S.hasIrr&&S.systems.some(x=>x.type!=='manual')?r('🪣','sun','Eimertest pro Zone',(()=>{const all=S.zones.flatMap((Z,zi)=>zoneSysB(zi).map(n=>[n,zi])),open=all.filter(([n,zi])=>!zMeasured(S.systems[n],zi)).length;return all.length?(open?open+' von '+all.length+' offen':'Alle '+all.length+' gemessen'):'Noch keine Bewässerung'})(),'bucketAll'):'')+r('📟','lilac','Feuchtemesser',(()=>{const c=meterCfg();if(!c)return S.meter===false?'Nein, Fingerprobe':'Noch nicht angegeben';return c.mode==='all'?'Einer für den ganzen Garten':c.mode==='zone'?(c.zones.length===1?'1 Zone':c.zones.length+' Zonen')+' mit Feuchtemesser':(c.areas.length===1?'1 Bereich':c.areas.length+' Bereiche')+' mit Feuchtemesser'})(),'meter')}
   ${DEMO?'':sec('Deine Angaben')+r('💾','sea','Angaben sichern','Als Datei oder Text','export')+r('🗑️','rose','Neu beginnen','Alle Angaben löschen','reset')}
-  ${DEMO?'':sec('Abläufe')+r('🛠️','sand','Gartenumbau','Neue Zone, Zone fällt weg, umgestalten, neu gepflanzt','','umbau')+r('🔥','sun','Hitzeplan','Was bei Hitzetagen gilt','heatInfo')+r('🧭','leaf','Einrichtung nochmals durchgehen','Zonen, Pflanzen, Bewässerung, Plan',1,'wizAt')+(S.archive.length?r('📦','gray','Archivierte Zonen',S.archive.length+' archiviert · wiederherstellen','archive'):'')}
+  ${DEMO?'':sec('Abläufe')+r('🛠️','sand','Gartenumbau','Pflanze, Bereich, Bewässerung, umgestalten, archivieren · mit Vorher-nachher','','umbau')+r('🔥','sun','Hitzeplan','Was bei Hitzetagen gilt','heatInfo')+r('🧭','leaf','Einrichtung nochmals durchgehen','Zonen, Pflanzen, Bewässerung, Plan',1,'wizAt')+(S.archive.length?r('📦','gray','Archivierte Zonen',S.archive.length+' archiviert · wiederherstellen','archive'):'')}
   ${DEMO?'':sec('Pflanzen')+r('🌸','mint','Pflanzenliste',(()=>{const n=plib().reduce((x,g)=>x+g[2].length,0),o=(S.myPlants||[]).length,m=S.zones.reduce((x,Z)=>x+Z.plants.length,0);return n+' zur Auswahl'+(o?' · '+o+' eigene':'')+(m?' · '+m+' in deinem Garten':'')})(),'plibList')}
   ${sec('App')}${r('👋','sun','Dein Name',ui.name?esc(ui.name):'Für die Begrüssung','name')}${r('🌐','lilac',DZ.t('lang'),DZ.name,'lang','dz')}${DEMO?'':r('🏡','leaf','Beispielgarten','Vier Tage zum Ausprobieren','','demo')}
   ${sec('Hilfe')}${r('📖','lilac','Hilfe','Kurze Anleitung','guide')}${r('🎬','rose','Erklärvideo','4 Minuten · zeigt noch das bisherige Design','video')}${r('🔒','mint','Datenschutz','Was gespeichert und übertragen wird','privacy')}
@@ -2290,11 +2290,11 @@ function planIssues(i){
   });
 }
 const SHEETS={
-  add:()=>['Was möchtest du ergänzen?',pickRow(false,'sheet','addPlant','🌸','Pflanze','Baum, Hecke, Staude … und wo sie steht')+pickRow(false,'sheet','addZone','🌼','Bereich','Rasen, Beet, Hecke …')+pickRow(false,'sheet','addSys','💦','Bewässerung','Regner, Tropfschlauch …')+pickRow(false,'sheet','zoneNew','🏘️','Zone','Weiterer Gartenteil oder im Haus')+pickRow(false,'umbau','','🛠️','Gartenumbau','Geführt: neue Zone, Wegfall, umgestalten')],
+  add:()=>['Was möchtest du ändern?',changeRows('umbauGo')],
   addZone(i){
     if(i!==''&&S.zones[+i]){S.zi=+i;geom()}
     if(inK(S.zones[S.zi])){sheet.name='rooms';sheet.arg=String(S.zi);zrooms=null;return SHEETS.rooms(sheet.arg)}
-    return ['Bereich hinzufügen'+(multi()?' · '+esc(zName(S.zi)):''),pickRow(false,'pickFile',S.zi===0?'plan':'tpl','📸','Plan hochladen: Datei oder Foto',S.zi===0&&canAI()?'Bereiche werden vorgeschlagen':'Zum Nachzeichnen auf dem Bild')+pickRow(false,'zonesList',S.zi,'📋','Aus Liste wählen','Rasen, Beet, Hecke, Bäume …')+pickRow(false,'plan','z','✏️','Selbst zeichnen','Mit dem Finger auf dem Raster')+busyHTML()];
+    return ['Bereich hinzufügen'+(multi()?' · '+esc(zName(S.zi)):''),pickRow(false,'pickFile',S.zi===0?'plan':'tpl','📸','Plan hochladen: Datei oder Foto',S.zi===0&&canAI()?'Bereiche werden vorgeschlagen':'Zum Nachzeichnen auf dem Bild')+pickRow(false,'zonesList',S.zi,'📋','Aus Liste wählen','Rasen, Beet, Hecke, Bäume …')+pickRow(false,'plan','z','✏️','Selbst zeichnen','Mit dem Finger auf dem Raster')+pickRow(false,'sheet','zoneNew','🏘️','Neue Zone','Weiterer Gartenteil, Balkon / Terrasse oder im Haus')+busyHTML()];
   },
   addSys:()=>['Bewässerung hinzufügen',pickRow(false,'pickFile','irr','📸','Plan fotografieren oder laden',canAI()?'Bewässerungen werden vorgeschlagen':'Zum Nachzeichnen auf dem Bild')+pickRow(false,'sheet','sysNew','📋','Aus Liste wählen','Versenkregner, Tropfschlauch …')+(activeSystems().length?pickRow(false,'plan','i','✏️','Selbst einzeichnen','Welche Bewässerung giesst welche Fläche?'):'')+busyHTML()],
   addPlant:()=>{const outs=S.zones.map((z,i)=>[z,i]).filter(([z])=>!inK(z)),zi=inK(S.zones[S.zi])&&outs.length?outs[0][1]:S.zi;
@@ -2363,10 +2363,7 @@ const SHEETS={
     return ['📍 Regner','<p>'+esc(s.name||IRR_NAMES[s.type]||'Regner')+(s.model?' · '+esc(s.model):'')+', Reichweite:</p><div class="arearow" style="margin-top:0"><label for="hReach">Reichweite</label>'+numInp('hReach',h.reach||s.reach||REACH[s.type]||5,'min="1" max="30" step="0.5" data-hreach="'+j+'|"')+'<span>m</span></div><div class="stack">'+btn('Regner und seine Fläche entfernen','headDel',j+'|area','primary')+btn('Nur Regner entfernen, Fläche behalten','headDel',j+'|keep')+btn('Abbrechen','closeSheet','','link')+'</div>'];
   },
   umbau:()=>['Gartenumbau 🛠️','<p class="hint">Was ändert sich in deinem Garten? Die App führt dich durch Plan und Bewässerung und zeigt am Schluss vorher und nachher.</p>'
-    +pickRow(false,'umbauGo','zone','🏘️','Neue Zone','Zum Beispiel ein Seitengarten oder Pflanzen im Haus')
-    +pickRow(false,'umbauGo','plan','✏️','Zone umgestalten','Bereiche ändern, neu einzeichnen, Bewässerung anpassen')
-    +pickRow(false,'umbauGo','plant','🌱','Neu gepflanzt','Baum, Hecke oder Stauden: 6 Wochen Anwachsphase')
-    +(S.zones.length>1?pickRow(false,'umbauGo','drop','📦','Zone fällt weg','Wird archiviert, nicht gelöscht'):'')
+    +changeRows('umbauGo')
     +'<div class="stack">'+btn('Abbrechen','umbauEnd','','link')+'</div>'],
   umbauHit(i){const zi=+i,Z=S.zones[zi];if(!Z)return null;const ks=Object.keys(Z.areas).filter(k=>ZONES[k]&&ZONES[k].watered),sy=zoneSystems(zi);
     return ['Das ist betroffen · '+esc(Z.name),`${sec('Bereiche',ks.length+'')}${ks.map(k=>card({e:ZONE_EMOJI[k][0],tone:ZONE_EMOJI[k][1],title:withZone(zi,()=>bName(zi,k)),line:potK(k)?withZone(zi,()=>{const n=potsOf(K(zi,k));return n+(n===1?' Topf':' Töpfe')}):m2(withZone(zi,()=>areaK(K(zi,k)))),act:'sheet',val:'zone:'+K(zi,k)})).join('')||'<p class="hint">Noch keine Bereiche.</p>'}
@@ -2967,6 +2964,8 @@ const actions={
   umbauGo(v){
     if(v==='zone'){openSheet('zoneNew');return}
     if(v==='plant'){openSheet('addPlant');return}
+    if(v==='area'){openSheet('addZone');return}
+    if(v==='irr'){openSheet('addSys');return}
     openSheet(v==='drop'?'umbauDrop':'umbauZone');
   },
   umbauZone(i){openSheet('umbauHit',String(i))},
@@ -2974,7 +2973,7 @@ const actions={
   umbauDrop(i,el){
     i=+i;const Z=S.zones[i];if(!Z||S.zones.length<2)return;if(!arm(el,'Nochmals tippen: «'+Z.name+'» archivieren'))return;
     S.archive.push({zone:JSON.parse(JSON.stringify(Z)),at:todayStr()});
-    const map=S.zones.map((x,j)=>j<i?j:j===i?-1:j-1);remapZones(map);S.zones.splice(i,1);S.zi=0;normalizeState();UNDO.length=0;save();render();openSheet('umbauDone');
+    const map=S.zones.map((x,j)=>j<i?j:j===i?-1:j-1);remapZones(map);S.zones.splice(i,1);S.zi=0;normalizeState();UNDO.length=0;save();render();if(umbauOn())openSheet('umbauDone');else{closeSheet();toast('«'+Z.name+'» ist archiviert. Unter «Mehr» kannst du sie wiederherstellen.')}
   },
   umbauRestore(j){const a=S.archive[+j];if(!a)return;const z=a.zone;z.irrSet=false;if(inK(z)||!S.zones.some(x=>inK(x)))S.zones.push(z);else{const k=S.zones.findIndex(x=>inK(x));remapZones(S.zones.map((x,n)=>n<k?n:n+1));S.zones.splice(k,0,z)}S.archive.splice(+j,1);normalizeState();save();closeSheet();render();toast('«'+z.name+'» ist wieder da. Bitte die Bewässerung neu zuordnen.')},
   umbauEnd(){umbau=null;closeSheet();render()},
