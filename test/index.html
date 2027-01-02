@@ -353,7 +353,7 @@ video { width: 100%; border-radius: 16px; background: #000; display: block; marg
 <nav class="tabbar" id="tabbar" aria-label="Bereiche" hidden><div></div></nav>
 <dialog class="sheet" id="sheet" aria-labelledby="sheetTitle"></dialog>
 <input type="file" id="fileIn" accept=".json,.pdf,.txt,image/*,application/pdf" aria-label="Datei wählen" hidden>
-<script src="i18n.js?v=e8d86c1f"></script>
+<script src="i18n.js?v=ff420e0e"></script>
 <script>
 // Übersetzung: Die App ist auf Deutsch geschrieben. In anderen Sprachen übersetzt diese Schicht jeden angezeigten Text
 // anhand von i18n.js: Absätze mit Fettschrift als Ganzes, sonst Textknoten und Attribute. Schlüssel mit {*} sind Muster.
@@ -2094,7 +2094,7 @@ function planInfo(){
   if(planMode==='i'&&o.length)$('areas').innerHTML=o.map(l=>{if(!l)return '<div style="height:6px"></div>';const m=/^\u0002([^\u0002]+)\u0002/.exec(l);return m?`<div><span class="sw" style="background:${m[1]}" aria-hidden="true"></span><span>${esc(l.slice(m[0].length))}</span></div>`:`<div>${esc(l)}</div>`}).join('');else $('areas').textContent=o.length?o.join(' · '):'Noch nichts eingezeichnet.';
   if(planMode==='z'){const ps=$('pgSum');if(ps)ps.innerHTML=planSum();const d=drawnAreas();Object.keys(ZONES).forEach(k=>{const e=$('pgd_'+k);if(e)e.textContent=d[k]?'Im Plan: '+m2(d[k]):'Noch nicht im Plan'})}
 }
-let lastTap=null,headMove=null,headDraft=null,headWhat=null,zTab='b',painting=false,paintErase=false,ihead=false,treeD=4,CS=20;
+let balPick=null,lastTap=null,headMove=null,headDraft=null,headWhat=null,zTab='b',painting=false,paintErase=false,ihead=false,treeD=4,CS=20;
 // Kreis um ein Feld: alle Felder im Radius (Meter)
 function cellsAround(r,c,m,sq){const g=geom(),rc=m/g.cm,o=[];for(let y=Math.floor(r-rc);y<=Math.ceil(r+rc);y++)for(let x=Math.floor(c-rc);x<=Math.ceil(c+rc);x++){if(y<0||x<0||y>=GR||x>=GC)continue;const i=y*GC+x;if(inGarden(i,g)&&(sq?Math.max(Math.abs(y-r),Math.abs(x-c))<=rc+.35:Math.hypot(y-r,x-c)<=rc+.35))o.push(i)}return o}
 // Baum als runde Krone: Felder werden zu «Bäume», das Darunterliegende wird gemerkt
@@ -2143,7 +2143,7 @@ function gridDown(e){
   if(planMode==='z'&&tool==='plant'){
     if(!inGarden(i,geom()))return;const r=Math.floor(i/GC),c=i%GC,k=S.plants.findIndex(p=>p.r===r&&p.c===c);
     if(plantDraft&&plantDraft.name){pushUndo();const src=plantDraft.src;S.plants=S.plants.filter(p=>!(p.r===r&&p.c===c)&&p!==src);const nm=plantDraft.name;S.plants.push({r,c,name:nm,kind:plantDraft.kind,isNew:plantDraft.isNew});plantDraft=null;save();drawGrid();toast(nm+' gesetzt. Du findest sie unter Zonen → Pflanzen.');return}
-    const KC={tree:'🌳',shrub:'🌿',bed:'🌸',dry:'🌸',veg:'🥕',pot:'🪴'},open=()=>{if(k>=0)openSheet('plant',k);else{plantDraft={name:'',kind:KC[S.cells[i]]||'🌿',isNew:false,r,c};openSheet('plant','new')}};
+    const KC={tree:'🌳',shrub:'🌿',bed:'🌸',dry:'🌸',veg:'🥕',pot:'🪴'},open=()=>{if(k>=0)openSheet('plant',k);else if(balK(S.zones[S.zi])&&potK(S.cells[i]||'')){balPick={i,r,c,k:S.cells[i]};openSheet('balPlant')}else{plantDraft={name:'',kind:KC[S.cells[i]]||'🌿',isNew:false,r,c};openSheet('plant','new')}};
     // erst nach dem Loslassen öffnen, sonst landet der Tipp auf dem Dialog (iPhone)
     let done=false;const go=()=>{if(done)return;done=true;setTimeout(open,60)};window.addEventListener('pointerup',go,{once:true});setTimeout(go,700);
     return;
@@ -2395,6 +2395,11 @@ const SHEETS={
     ${Z.plants.length?sec('Pflanzen',Z.plants.length+'')+'<p class="hint">'+Z.plants.map(p=>esc(p.name)).join(', ')+'</p>':''}
     <p class="hint" style="margin-top:10px">Danach: Was wächst? · Wie giesst du? · Wie gross? · Plan. Was du abwählst, fällt aus Plan und Tagescheck weg.</p><div class="stack">${btn('Weiter: Zone umgestalten','umbauHitGo',zi,'primary')}${btn('Abbrechen','closeSheet','','link')}</div>`]},
   roomMap(i){const zi=+i,Z=S.zones[zi];if(!Z)return null;return ['🏠 '+esc(Z.name),'<p class="hint" style="margin-top:0">Jedes Zimmer ist gleich gross dargestellt. Tippe ein Zimmer an, um Töpfe, Pflanzen und Bewässerung zu ändern.</p>'+roomMap(zi)+'<div class="stack">'+btn('Zimmer hinzufügen oder ändern','sheet','rooms:'+zi,'secondary')+'</div>']},
+  // Balkon: schon erfasste Pflanzen der Töpfe dieses Platzes zum Setzen anbieten
+  balPlant(){if(!balPick)return null;const Z=S.zones[S.zi],k=balPick.k,key=K(S.zi,k),pl=potList(key),placed=j=>S.plants.some(p=>p.z===k&&p.pot===j&&p.r!=null);
+    const have=pl.map((x,j)=>[x,j]).filter(([x])=>x.p);
+    return ['🌸 Was steht hier? · '+esc(Z.rooms[k]||''),`${have.length?`<p class="hint" style="margin-top:0">Diese Pflanzen hast du für «${esc(Z.rooms[k]||'')}» schon erfasst. Tippe an, welche hier steht.</p>${have.map(([x,j])=>pickRow(false,'balPut',String(j),'🪴',esc(x.p),'Topf '+(j+1)+(placed(j)?' · schon im Plan, wird hierher verschoben':'')+(x.irr?' · an der Bewässerung':''))).join('')}`:'<p class="hint" style="margin-top:0">Für diesen Platz sind noch keine Pflanzen erfasst.</p>'}
+    ${pickRow(false,'balNew','','➕','Andere Pflanze eintragen','Kommt in den nächsten freien Topf')}`]},
   umbauZone:()=>['Welche Zone änderst du?',S.zones.map((z,i)=>pickRow(false,'umbauZone',i,balK(z)?'🌿':inK(z)?'🪴':'🏡',esc(z.name),balK(z)?'Plätze und Töpfe':inK(z)?'Zimmer und Töpfe':'Bereiche, Plan und Bewässerung')).join('')],
   umbauDrop:()=>['Welche Zone fällt weg?','<p class="hint">Die Zone wird archiviert: Plan, Bereiche und Pflanzen lassen sich unter «Mehr» wiederherstellen. Bewässerungen giessen sie nicht mehr.</p>'+S.zones.map((z,i)=>`<div style="margin-top:8px">${btn('📦 '+esc(z.name)+' archivieren','umbauDrop',i,'')}</div>`).join('')],
   umbauDone(){
@@ -3083,6 +3088,10 @@ const actions={
     plantDraft={name,kind,isNew:umbauOn(),z:guessPlantZone(kind)};openSheet('plant','new');
   },
   plantOnPlan(){tool='plant';plantDraft=null;openPlan('z')},
+  balPut(j){if(!balPick)return;j=+j;const {r,c,k}=balPick,key=K(S.zi,k),x=potList(key)[j];if(!x||!x.p)return;pushUndo();
+    S.plants=S.plants.filter(p=>!(p.r===r&&p.c===c)&&!(p.z===k&&p.pot===j&&p.r!=null));const g=plibGroup?plibGroup(x.p):-1;
+    S.plants.push({r,c,z:k,pot:j,name:x.p,kind:'🪴',isNew:false});balPick=null;save();closeSheet();drawGrid();render();toast(x.p+' gesetzt · Topf '+(j+1))},
+  balNew(){if(!balPick)return;const {r,c}=balPick;balPick=null;plantDraft={name:'',kind:'🪴',isNew:false,r,c};openSheet('plant','new')},
   plantSave(i){
     i=plantIdx(i);const name=I18N.de($('plName').value.trim());if(!name){$('plErr').textContent='Bitte gib einen Namen ein.';return}
     const base=i==='new'?plantDraft:S.plants[+i],p={...base,name,kind:$('plKind').value,isNew:$('plNew').checked};{const nv=($('plNeed')||{}).value;if(nv)p.need=nv;else delete p.need}if(p.isNew&&!p.newAt)p.newAt=todayStr();if(!p.isNew)delete p.newAt;
@@ -3090,7 +3099,7 @@ const actions={
     if(p.r==null&&!p.z){$('plErr').textContent='Lege zuerst einen Bereich an.';return}
     const moved=to!==S.zi;pushUndo();if(i!=='new')S.plants.splice(+i,1);if(moved){S.zi=to;geom()}if(i==='new'||moved)S.plants.push(p);else S.plants.splice(+i,0,p);
     // Balkon / Terrasse: die Pflanze kommt in den nächsten freien Topf dieses Platzes
-    if(i==='new'&&balK(S.zones[S.zi])){const pz=p.z||plantZone(p);if(pz&&potK(pz)){const key=K(S.zi,pz),pl=potList(key);let j=pl.findIndex(x=>!x.p);if(j<0){S.dims[pz]=S.dims[pz]||{n:pl.length};S.dims[pz].n=pl.length+1;S.areas[pz]=Math.round((pl.length+1)*POT*100)/100;pl.push({p:'',irr:null});j=pl.length-1}pl[j].p=name;S.dims[pz]=S.dims[pz]||{n:pl.length};S.dims[pz].pots=pl;setTimeout(()=>toast(name+' steht jetzt in Topf '+(j+1)+' von '+pl.length+' · '+S.zones[S.zi].rooms[pz]),60)}}
+    if(i==='new'&&balK(S.zones[S.zi])){const pz=p.z||plantZone(p);if(pz&&potK(pz)){const key=K(S.zi,pz),pl=potList(key);let j=pl.findIndex(x=>!x.p);if(j<0){S.dims[pz]=S.dims[pz]||{n:pl.length};S.dims[pz].n=pl.length+1;S.areas[pz]=Math.round((pl.length+1)*POT*100)/100;pl.push({p:'',irr:null});j=pl.length-1}pl[j].p=name;p.pot=j;p.z=pz;S.dims[pz]=S.dims[pz]||{n:pl.length};S.dims[pz].pots=pl;setTimeout(()=>toast(name+' steht jetzt in Topf '+(j+1)+' von '+pl.length+' · '+S.zones[S.zi].rooms[pz]),60)}}
     const back=base&&base.back;plantDraft=null;save();closeSheet();render();if(umbauOn()&&i==='new'&&view!=='plan'){openSheet('umbauDone');return}if(i==='new'&&view!=='plan')toast(name+' steht unter Zonen → Pflanzen');if(back!=null&&back!=='')openSheet('planCheck',String(back));
   },
   plantDel(i,el){if(!arm(el,'Nochmals tippen zum Entfernen'))return;i=plantIdx(i);pushUndo();const pd=S.plants[+i];if(pd&&pd.under)stampTree(pd,false);S.plants.splice(+i,1);if(view==='plan')setTimeout(drawGrid,0);save();closeSheet();render()},
