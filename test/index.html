@@ -985,7 +985,7 @@ function applyIrr(n){
 }
 
 function applyV4(p){
-  const zs=p.zones.slice(0,6);
+  const zs=p.zones.slice();
   if(Array.isArray(p.myPlants))S.myPlants=p.myPlants.filter(o=>o&&typeof o.n==='string'&&PLIB[o.g]).map(o=>({n:o.n.slice(0,40),g:+o.g})).slice(0,300);if(Array.isArray(p.plHide))S.plHide=p.plHide.filter(x=>typeof x==='string').slice(0,600);
   S.zones=zs.map(z=>{const Z=mkZone(String(z.name||'Zone').slice(0,30),['in','bal'].includes(z.kind)?z.kind:'out',z.garden||{});['areas','areaOk','dims','rooms','ack','info'].forEach(k=>{if(z[k]&&typeof z[k]==='object')Z[k]=z[k]});Z.sized=true;if(z.roof)Z.roof=true;Z.soilSet=!!z.soilSet;return Z});
   S.zi=0;bindS();
@@ -2820,7 +2820,6 @@ const actions={
   irrHand(i){const Z=S.zones[+i];if(!Z)return;Z.irrSet=true;if(S.hasIrr==null)S.hasIrr=S.systems.length>0;save();closeSheet();render();toast('Gespeichert: In «'+Z.name+'» giesst du von Hand.')},
   planZ(i){if(S.zones[+i]){if(S.zi!==+i)UNDO.length=0;S.zi=+i;geom()}openPlan('z')},
   zoneAdd(kind,el,given){
-    if(S.zones.length>=6){toast('Es sind höchstens 6 Zonen möglich.');return}
     if(kind==='bal'&&S.zones.some(z=>balK(z))){toast('Es gibt schon eine Zone «Balkon / Terrasse».');return}
     const nm=(given||($('znNew')||{}).value||'').trim()||(kind==='in'?'Im Haus':kind==='bal'?'Balkon / Terrasse':'Zone '+(S.zones.length+1));
     const z=mkZone(kind==='in'?'Im Haus':kind==='bal'?'Balkon / Terrasse':nm,kind);
