@@ -3016,7 +3016,7 @@ const actions={
   setupAck(){S.setupMsg=false;S.setupAck=true;save();render(true)},
   hgo(v){hsub=v;tab='heute';render(true)},
   simWx(v){SIM=v;try{v?localStorage.setItem(SK+'.sim',v):localStorage.removeItem(SK+'.sim')}catch(e){}if(!v&&S.today&&S.today.sim)S.today=null;recheck=false;zPh=null;hsub='heute';save();render(true);if(v)toast('Testwetter: '+SIMWX[v].t)},
-  zPh(v){zPh=v;render(true)},
+  zPh(v){zPh=v;if(v==='n')render(true);else{const y=window.scrollY;render();window.scrollTo(0,y)}},
   umbauZoneNew(){actions.umbauPick('zone')},
   umbauPick(v){umbau={snap:gardenSnap(),t:Date.now()};actions.umbauGo(v)},hsym(k){hsym[k]=!hsym[k];render()},
   zTab(v){zTab=v;render();const e=$('zAng');if(e)e.scrollIntoView({block:'start'})},
