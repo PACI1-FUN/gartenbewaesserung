@@ -982,12 +982,17 @@ function applyV4(p){
     const ok=Array.isArray(z.cells)&&z.cols>0&&z.rows>0&&z.cells.length===z.cols*z.rows;
     S.cells=ok?embed(z.cells.map(k=>ZONES[k]?k:''),z.cols,z.rows):Array(GC*GR).fill('');
     S.icells=ok&&Array.isArray(z.icells)&&z.icells.length===z.cells.length?embed(z.icells.map(v=>parseInt(v)>=1?parseInt(v):''),z.cols,z.rows):Array(GC*GR).fill('');
-    S.plants=(z.plants||[]).slice(0,80).filter(q=>q&&q.name).map(q=>q.r==null||!ok?{name:String(q.name).slice(0,40),kind:q.kind||'🌿',isNew:!!q.isNew,z:q.z}:{name:String(q.name).slice(0,40),kind:q.kind||'🌿',isNew:!!q.isNew,...(q.d?{d:clampN(q.d,1,30)||4}:{}),...placePos(z.cols>1?q.c/(z.cols-1):.5,z.rows>1?q.r/(z.rows-1):.5)});
+    S.plants=(z.plants||[]).slice(0,80).filter(q=>q&&q.name).map(q=>q.r==null||!ok?{name:String(q.name).slice(0,40),kind:q.kind||'🌿',isNew:!!q.isNew,z:q.z,...(Number.isInteger(q.pot)?{pot:q.pot}:{})}:{name:String(q.name).slice(0,40),kind:q.kind||'🌿',isNew:!!q.isNew,...(q.d?{d:clampN(q.d,1,30)||4}:{}),...placePos(z.cols>1?q.c/(z.cols-1):.5,z.rows>1?q.r/(z.rows-1):.5)});
     S.zones[i].heads=ok&&Array.isArray(z.heads)?z.heads.filter(h=>h&&h.s>=1).map(h=>({s:+h.s,...(h.reach?{reach:clampN(h.reach,1,30)}:{}),...(h.n?{n:String(h.n).slice(0,20)}:{}),...(h.model?{model:String(h.model).slice(0,40)}:{}),...(SYS_TYPES.includes(h.t)&&isSpray(h.t)?{t:h.t}:{}),...([90,180,270].includes(+h.ang)?{ang:+h.ang,dir:DIRS.some(d=>d[0]===+h.dir)?+h.dir:0}:{}),...placePos(z.cols>1?h.c/(z.cols-1):.5,z.rows>1?h.r/(z.rows-1):.5)})):[];
   });
   S.zi=0;const L=p.loc;S.loc=L&&clampN(L.lat,-90,90)!==null&&clampN(L.lon,-180,180)!==null?{name:String(L.name||'Standort').slice(0,60),lat:+L.lat,lon:+L.lon}:null;
   S.systems=(Array.isArray(p.systems)?p.systems:[]).map(normSys).filter(Boolean);
   S.hasIrr=S.systems.length?true:p.hasIrr===false?false:null;
+  // Feuchtemesser, Reihenfolge der Stränge und Tagescheck-Tage mitnehmen
+  if(p.meter===true||p.meter===false)S.meter=p.meter;
+  if(p.meterCfg&&typeof p.meterCfg==='object'&&['all','zone','area'].includes(p.meterCfg.mode))S.meterCfg={mode:p.meterCfg.mode,zones:Array.isArray(p.meterCfg.zones)?p.meterCfg.zones.filter(Number.isInteger):[],areas:Array.isArray(p.meterCfg.areas)?p.meterCfg.areas.filter(x=>typeof x==='string'):[]};
+  if(Array.isArray(p.runOrder))S.runOrder=p.runOrder.filter(Number.isInteger);
+  if(p.ckPlan&&typeof p.ckPlan==='object')S.ckPlan=p.ckPlan;
   S.irr=null;S.done=false;S.today=null;S.ck=null;S.started=true;S.imp=null;
   normalizeState();save();
 }
@@ -1057,7 +1062,7 @@ function profileJson(){
       plants:S.plants.map(p=>{const q={...p};delete q.under;return p.r==null?q:({...q,r:p.r-g.oy,c:p.c-g.ox})})};
   }));
   const z0=zs[0];
-  return JSON.stringify({app:'gartenwasser',version:4,loc:S.loc,zones:zs,garden:{...z0.garden,loc:S.loc},areas:z0.areas,cols:z0.cols,rows:z0.rows,cells:z0.cells,icells:z0.icells,plants:z0.plants,hasIrr:S.hasIrr,systems:S.systems.map(s=>{const o={...s};delete o._seen;return o}),myPlants:S.myPlants||[],plHide:S.plHide||[]},null,1);
+  return JSON.stringify({app:'gartenwasser',version:4,loc:S.loc,zones:zs,garden:{...z0.garden,loc:S.loc},areas:z0.areas,cols:z0.cols,rows:z0.rows,cells:z0.cells,icells:z0.icells,plants:z0.plants,hasIrr:S.hasIrr,systems:S.systems.map(s=>{const o={...s};delete o._seen;return o}),myPlants:S.myPlants||[],plHide:S.plHide||[],meter:S.meter,meterCfg:S.meterCfg||null,runOrder:S.runOrder||null,ckPlan:S.ckPlan||null},null,1);
 }
 
 function regnerGallery(){
