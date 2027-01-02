@@ -498,7 +498,10 @@ function geom(){
   const w=S.garden.w,l=S.garden.l,f=S.garden.format||'a4p';
   let cols,rows,gcols,grows,ox,oy,cm,cellArea;
   if(f==='rect'){
-    if(w>=l){cols=28;rows=Math.max(4,Math.round(28*l/w))}else{rows=28;cols=Math.max(4,Math.round(28*w/l))}
+    if(S.garden.fine&&!S.cells.some(Boolean))S.garden.gc=Math.min(28,Math.max(8,Math.round(Math.max(w,l)/.25)));
+    // Balkon: Felder von etwa 25 cm (gespeichert, damit ein gezeichneter Plan nie verrutscht)
+    const mx=S.garden.gc>=8&&S.garden.gc<=28?S.garden.gc:28;
+    if(w>=l){cols=mx;rows=Math.max(4,Math.round(mx*l/w))}else{rows=mx;cols=Math.max(4,Math.round(mx*w/l))}
     gcols=cols;grows=rows;ox=0;oy=0;cellArea=w*l/(cols*rows);cm=Math.round(Math.sqrt(cellArea)*100)/100;
   }else{
     cols=f==='a4l'?28:20;rows=f==='a4l'?20:28;
@@ -2008,7 +2011,7 @@ function openPlan(mode){
   if(inK(S.zones[S.zi])&&!balK(S.zones[S.zi])){openSheet('roomMap',String(S.zi));return}
   const bal=balK(S.zones[S.zi]);
   if(bal){const Z=S.zones[S.zi],rk=Object.keys(Z.rooms||{}).filter(k=>Z.areas[k]);if(!rk.includes(tool)&&tool!=='none'&&tool!=='erase'&&tool!=='cut')tool=rk[0]||'none';
-    if(!S.cells.some(Boolean)&&S.garden.w===10&&S.garden.l===12){S.garden.w=4;S.garden.l=3;geom()}}
+    if(!S.cells.some(Boolean)){if(S.garden.w===10&&S.garden.l===12){S.garden.w=4;S.garden.l=3}S.garden.fine=true;geom()}}
   planMode=mode;planPre='';prefillPlan();view='plan';closeSheet();render(true);
   setTimeout(()=>{const c=document.querySelector('.plan .chips.scroll .chip.on');if(c)c.scrollIntoView({inline:'center',block:'nearest'})},50);
   if(!S.cells.some(Boolean)&&(!S.sized||bal)&&!DEMO)openSheet('size');
@@ -2079,7 +2082,7 @@ function drawGrid(){
 }
 function planInfo(){
   $('undoBtn').disabled=!UNDO.length;let o;
-  if(planMode==='z')o=Object.entries(drawnAreas()).map(([k,v])=>`${ZONES[k].n.replace(' (Haus, Weg, Terrasse)','').replace(' (Lavendel …)','')} ${m2(v)}`);
+  if(planMode==='z')o=Object.entries(drawnAreas()).map(([k,v])=>`${ZONES[k].room?bName(S.zi,k):k==='none'&&balK(S.zones[S.zi])?'Boden, Wand, Möbel':ZONES[k].n.replace(' (Haus, Weg, Terrasse)','').replace(' (Lavendel …)','')} ${m2(v)}`);
   else{const ca=geom().cellArea,c={},off={},bz={};S.icells.forEach((s,x)=>{const z=S.cells[x];if(s&&z&&ZONES[z]&&ZONES[z].watered){c[s]=(c[s]||0)+ca;const q=bz[z]=bz[z]||{t:0};q[s]=(q[s]||0)+1}else if(s)off[s]=(off[s]||0)+ca});
     S.cells.forEach((z,x)=>{if(z&&ZONES[z]&&ZONES[z].watered){bz[z]=bz[z]||{t:0};bz[z].t++}});const hs=S.zones[S.zi].heads||[],ks=[...new Set([...Object.keys(c).map(Number),...hs.map(h=>h.s)])].sort((a,b)=>a-b);
     // Zusammenstellung nach Strang: welche Regner hängen an welchem Strang
