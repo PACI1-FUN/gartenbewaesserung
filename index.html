@@ -2625,7 +2625,7 @@ const actions={
       if(wiz.part==='irr'&&!wiz.only){wiz.part='plants';wizEnter();render(true);return}
       if(S.zi>0){S.zi--;geom();wiz.part=wiz.only?'irr':'irr';wizEnter();render(true);return}
       if(wiz.only){actions.wizClose();return}
-      wiz.step=S.zones.some(z=>z.kind!=='in')?2:1;render(true);return}
+      wiz.step=S.zones.some(z=>z.kind!=='in')&&!S.loc?2:1;render(true);return}
     wiz.step--;render(true)},
   wizResume(){const W=wiz?{w:wiz,zi:S.zi,plan:WIZ0&&WIZ0.plan}:WIZ0;if(!W)return;wiz=W.w;S.zi=Math.min(W.zi||0,S.zones.length-1);geom();if(W.plan&&wiz.planZone!=null){openPlan(wiz.phase||'z');render(true)}else{if(W.plan){wiz.part=wiz.part||'ground'}view='wiz';render(true)}},
   wizDrop(){wiz=null;wizEnd();render(true);toast('Die Angaben bleiben, du kannst sie im Reiter Zonen ergänzen.')},
@@ -2641,7 +2641,7 @@ const actions={
     if(inside&&wiz.sel.some(x=>!IN_OK(chType(x))))wiz.sel=wiz.sel.filter(x=>IN_OK(chType(x)));
     render()},
   wizNext(v){
-    if(wiz.step===1){setZones(wiz.n,wiz.inside,wiz.names);save();wiz.step=S.zones.some(z=>z.kind!=='in')?2:3;S.zi=0;geom();wiz.part='plants';wizEnter();render(true);return}
+    if(wiz.step===1){setZones(wiz.n,wiz.inside,wiz.names);save();wiz.step=S.zones.some(z=>z.kind!=='in')&&!S.loc?2:3;S.zi=0;geom();wiz.part='plants';wizEnter();render(true);return}
     if(wiz.step===2){locList=null;locMsg='';locQ='';wiz.step=3;S.zi=0;geom();wiz.part='plants';wizEnter();render(true);return}
     if(wiz.part==='plants'){
       if(wiz.zi!=null&&wiz.zi!==S.zi&&S.zones[wiz.zi]){S.zi=wiz.zi;geom()}
